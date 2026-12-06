@@ -1,5 +1,4 @@
 node_modules/
-public/js/
 dist-tests/
 *.log
 .DS_Store
