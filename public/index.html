@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Arena de Batalha 2.0: um RPG de turnos com heróis, equipes, bosses e batalhas épicas.">
+    <title>Arena de Batalha 2.0</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/crest.svg">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="fundo-ariano" aria-hidden="true"></div>
+
+    <header class="cabecalho">
+      <button class="marca" id="nav-logo" type="button" aria-label="Voltar ao início">
+        <img src="./assets/crest.svg" alt="" width="46" height="46">
+        <span class="marca-texto">
+          <span class="marca-titulo">Arena de Batalha</span>
+          <span class="marca-versao">Crônicas de Aethel · 2.0</span>
+        </span>
+      </button>
+
+      <nav class="menu-principal" aria-label="Menu principal">
+        <button type="button" class="nav-botao ativo" id="nav-inicio">Início</button>
+        <button type="button" class="nav-botao" id="nav-personagens">Heróis &amp; Equipes</button>
+        <button type="button" class="nav-botao" id="nav-batalha">Batalha</button>
+      </nav>
+    </header>
+
+    <main id="conteudo">
+      <!-- ============================ INÍCIO ============================ -->
+      <section id="tela-inicio" class="tela ativa" aria-labelledby="titulo-inicio">
+        <div class="inicio-heroi">
+          <div class="inicio-conteudo">
+            <p class="sobrescrito">Crônicas de Aethel</p>
+            <h1 id="titulo-inicio">O destino da arena<br><span>será forjado em batalha</span></h1>
+            <p class="texto-heroi">
+              Reúna campeões, domine habilidades ancestrais e enfrente rivais lendários.
+              Cada escolha, cada ponto de ação e cada golpe decidirá quem merece a coroa.
+            </p>
+            <div class="acoes-heroi">
+              <button type="button" class="botao primario grande" id="btn-jogar">
+                <span>Iniciar batalha</span>
+                <span aria-hidden="true">⚔</span>
+              </button>
+              <button type="button" class="botao secundario grande" id="btn-gerenciar">
+                Gerenciar heróis
+              </button>
+            </div>
+            <div class="inicio-estatisticas" id="inicio-estatisticas"></div>
+          </div>
+
+          <div class="inicio-brasao" aria-hidden="true">
+            <div class="orbita orbita-1"></div>
+            <div class="orbita orbita-2"></div>
+            <img src="./assets/crest.svg" alt="" width="290" height="290">
+            <span class="runa runa-1">ᚱ</span>
+            <span class="runa runa-2">ᛟ</span>
+            <span class="runa runa-3">ᛏ</span>
+            <span class="runa runa-4">ᚨ</span>
+          </div>
+        </div>
+
+        <div class="passos-inicio">
+          <article class="passo">
+            <span class="passo-numero">I</span>
+            <h2>Reúna os heróis</h2>
+            <p>Escolha entre guerreiros, magos, arqueiros, curandeiros e tanques.</p>
+          </article>
+          <article class="passo">
+            <span class="passo-numero">II</span>
+            <h2>Escolha o confronto</h2>
+            <p>Duelos, batalhas entre equipes ou uma caçada contra o Boss ancestral.</p>
+          </article>
+          <article class="passo">
+            <span class="passo-numero">III</span>
+            <h2>Conquiste a glória</h2>
+            <p>Use três pontos de ação por turno com estratégia e habilidades únicas.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ======================= HERÓIS E EQUIPES ======================= -->
+      <section id="tela-personagens" class="tela" aria-labelledby="titulo-personagens">
+        <div class="cabecalho-secao">
+          <div>
+            <p class="sobrescrito">Salão dos heróis</p>
+            <h2 id="titulo-personagens">Heróis &amp; Equipes</h2>
+          </div>
+          <button type="button" class="botao fantasma" id="btn-voltar-inicio-personagens">Voltar ao início</button>
+        </div>
+
+        <div class="layout-duplo">
+          <div class="painel">
+            <div class="titulo-painel">
+              <div>
+                <h3>Forjar novo herói</h3>
+                <p class="texto-apoio">Cada classe possui uma habilidade e um estilo de combate.</p>
+              </div>
+            </div>
+
+            <form id="form-personagem" class="formulario" autocomplete="off">
+              <div class="campo">
+                <label for="personagem-nome">Nome do herói</label>
+                <input id="personagem-nome" name="nome" type="text" maxlength="28" minlength="2"
+                  placeholder="Ex.: Sir Aldric" required>
+              </div>
+
+              <div class="linha-campos">
+                <div class="campo">
+                  <label for="personagem-classe">Classe</label>
+                  <select id="personagem-classe" name="classe">
+                    <option value="Guerreiro">Guerreiro</option>
+                    <option value="Mago">Mago</option>
+                    <option value="Arqueiro">Arqueiro</option>
+                    <option value="Curandeiro">Curandeiro</option>
+                    <option value="Tanque">Tanque</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="personagem-vida">Vida máxima</label>
+                  <input id="personagem-vida" name="vida" type="number" min="20" max="500" value="100" required>
+                </div>
+              </div>
+
+              <div class="linha-campos">
+                <div class="campo">
+                  <label for="personagem-ataque">Força de ataque</label>
+                  <input id="personagem-ataque" name="ataque" type="number" min="1" max="120" value="15" required>
+                </div>
+
+                <div class="campo" data-classe-campo="Guerreiro">
+                  <label for="personagem-bonus">Bônus de ataque</label>
+                  <input id="personagem-bonus" name="bonus" type="number" min="0" max="80" value="5">
+                </div>
+
+                <div class="campo" data-classe-campo="Mago" hidden>
+                  <label for="personagem-mana">Mana inicial</label>
+                  <input id="personagem-mana" name="mana" type="number" min="10" max="300" value="100">
+                </div>
+
+                <div class="campo" data-classe-campo="Arqueiro" hidden>
+                  <label for="personagem-critico">Chance de crítico (%)</label>
+                  <input id="personagem-critico" name="critico" type="number" min="0" max="100" value="25">
+                </div>
+
+                <div class="campo" data-classe-campo="Curandeiro" hidden>
+                  <label for="personagem-cura">Poder de cura</label>
+                  <input id="personagem-cura" name="cura" type="number" min="1" max="150" value="35">
+                </div>
+
+                <div class="campo" data-classe-campo="Tanque" hidden>
+                  <label for="personagem-resistencia">Resistência (%)</label>
+                  <input id="personagem-resistencia" name="resistencia" type="number" min="0" max="80" value="35">
+                </div>
+              </div>
+
+              <p class="dica" id="dica-classe"></p>
+
+              <button type="submit" class="botao primario largura-total">Cadastrar herói</button>
+            </form>
+          </div>
+
+          <div class="painel">
+            <div class="titulo-painel">
+              <div>
+                <h3>Heróis cadastrados</h3>
+                <p class="texto-apoio">Clique em uma carta para visualizar atributos e habilidades.</p>
+              </div>
+              <span class="selo" id="contador-personagens">0</span>
+            </div>
+            <div class="grade-cartas" id="lista-personagens"></div>
+          </div>
+        </div>
+
+        <div class="layout-duplo margem-topo">
+          <div class="painel">
+            <div class="titulo-painel">
+              <div>
+                <h3>Formar equipe</h3>
+                <p class="texto-apoio">Selecione de 1 a 4 heróis para criar um esquadrão.</p>
+              </div>
+            </div>
+
+            <form id="form-equipe" class="formulario" autocomplete="off">
+              <div class="campo">
+                <label for="equipe-nome">Nome da equipe</label>
+                <input id="equipe-nome" name="equipe" type="text" maxlength="28" minlength="2"
+                  placeholder="Ex.: Vanguarda da Aurora" required>
+              </div>
+              <div class="campo">
+                <span class="rotulo-grupo">Integrantes</span>
+                <div class="selecao-integrantes" id="selecao-integrantes"></div>
+              </div>
+              <button type="submit" class="botao primario largura-total">Criar equipe</button>
+            </form>
+          </div>
+
+          <div class="painel">
+            <div class="titulo-painel">
+              <div>
+                <h3>Equipes formadas</h3>
+                <p class="texto-apoio">As equipes ficam disponíveis para os modos de batalha.</p>
+              </div>
+            </div>
+            <div class="lista-equipes" id="lista-equipes"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== CONFIGURAÇÃO DA BATALHA ===================== -->
+      <section id="tela-configuracao" class="tela" aria-labelledby="titulo-configuracao">
+        <div class="cabecalho-secao">
+          <div>
+            <p class="sobrescrito">Escolha do campo de batalha</p>
+            <h2 id="titulo-configuracao">Preparar confronto</h2>
+          </div>
+          <button type="button" class="botao fantasma" id="btn-voltar-inicio-config">Voltar ao início</button>
+        </div>
+
+        <div class="seletor-modos" id="seletor-modos">
+          <button type="button" class="modo-card ativo" data-modo="duelo">
+            <span class="modo-icone">⚔</span>
+            <span class="modo-nome">Duelo</span>
+            <span class="modo-descricao">Um campeão contra outro. A glória pertence ao sobrevivente.</span>
+            <span class="modo-tag">1 vs 1</span>
+          </button>
+          <button type="button" class="modo-card" data-modo="contraBoss">
+            <span class="modo-icone">☠</span>
+            <span class="modo-nome">Contra o Boss</span>
+            <span class="modo-descricao">Sua equipe enfrenta Ignis, o Dragão Ancião, e seu sopro devastador.</span>
+            <span class="modo-tag">Equipe vs Boss</span>
+          </button>
+          <button type="button" class="modo-card" data-modo="equipes">
+            <span class="modo-icone">⚑</span>
+            <span class="modo-nome">Equipe contra Equipe</span>
+            <span class="modo-descricao">Dois esquadrões disputam a arena. Vencerá quem permanecer de pé.</span>
+            <span class="modo-tag">Esquadrões</span>
+          </button>
+        </div>
+
+        <div class="painel painel-config" id="config-duelo">
+          <div class="titulo-painel">
+            <div>
+              <h3>Escolha os duelistas</h3>
+              <p class="texto-apoio">Você controla o campeão da esquerda. O adversário é controlado pela IA.</p>
+            </div>
+          </div>
+          <div class="confronto">
+            <div class="campo">
+              <label for="config-duelo-a">Seu campeão</label>
+              <select id="config-duelo-a"></select>
+            </div>
+            <div class="versus">VS</div>
+            <div class="campo">
+              <label for="config-duelo-b">Adversário</label>
+              <select id="config-duelo-b"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="painel painel-config" id="config-contraBoss" hidden>
+          <div class="titulo-painel">
+            <div>
+              <h3>Reúna sua equipe</h3>
+              <p class="texto-apoio">
+                Ignis possui 320 de vida, ataque elevado e o Sopro do Dragão, que atinge todos os heróis.
+              </p>
+            </div>
+          </div>
+          <div class="campo campo-largo">
+            <label for="config-boss-equipe">Equipe que enfrentará o Boss</label>
+            <select id="config-boss-equipe"></select>
+          </div>
+        </div>
+
+        <div class="painel painel-config" id="config-equipes" hidden>
+          <div class="titulo-painel">
+            <div>
+              <h3>Escolha as duas equipes</h3>
+              <p class="texto-apoio">Você comanda a primeira equipe. A segunda é controlada pela IA.</p>
+            </div>
+          </div>
+          <div class="confronto">
+            <div class="campo">
+              <label for="config-equipes-a">Sua equipe</label>
+              <select id="config-equipes-a"></select>
+            </div>
+            <div class="versus">VS</div>
+            <div class="campo">
+              <label for="config-equipes-b">Equipe rival</label>
+              <select id="config-equipes-b"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="rodape-config">
+          <p>Os personagens entram em combate com a vida e os recursos restaurados.</p>
+          <button type="button" class="botao primario grande" id="btn-iniciar-batalha">Entrar na arena</button>
+        </div>
+      </section>
+
+      <!-- ============================= BATALHA ============================= -->
+      <section id="tela-batalha" class="tela" aria-labelledby="batalha-titulo">
+        <div class="batalha-topo">
+          <div>
+            <p class="sobrescrito" id="batalha-modo">Duelo Lendário</p>
+            <h2 id="batalha-titulo">Rodada 1</h2>
+          </div>
+          <div class="placar-turno">
+            <span class="turno-nome" id="batalha-turno">Seu turno</span>
+            <div class="pontos-acao" id="batalha-pontos" aria-hidden="true"></div>
+            <span class="pontos-texto" id="batalha-pontos-texto">3/3 pontos de ação</span>
+          </div>
+        </div>
+
+        <div class="arena">
+          <section class="lado-equipe lado-jogador" aria-labelledby="equipe-jogador-nome">
+            <header class="lado-topo">
+              <div>
+                <span class="lado-rotulo">Sua formação</span>
+                <h3 id="equipe-jogador-nome">Sua equipe</h3>
+              </div>
+              <span class="lado-status" id="equipe-jogador-status"></span>
+            </header>
+            <div class="grade-combatentes" id="combatentes-jogador"></div>
+          </section>
+
+          <div class="divisor-arena" aria-hidden="true"><span>VS</span></div>
+
+          <section class="lado-equipe lado-inimigo" aria-labelledby="equipe-inimigo-nome">
+            <header class="lado-topo">
+              <div>
+                <span class="lado-rotulo">Adversários</span>
+                <h3 id="equipe-inimigo-nome">Equipe rival</h3>
+              </div>
+              <span class="lado-status" id="equipe-inimigo-status"></span>
+            </header>
+            <div class="grade-combatentes" id="combatentes-inimigo"></div>
+          </section>
+        </div>
+
+        <div class="area-inferior">
+          <div class="painel painel-acoes">
+            <div class="titulo-painel">
+              <div>
+                <h3>Ações de combate</h3>
+                <p class="texto-apoio">Atacante, ação e alvo. Cada ação consome um ponto.</p>
+              </div>
+            </div>
+
+            <div class="mensagem-turno" id="aviso-turno"></div>
+
+            <div class="controles-acao">
+              <div class="campo">
+                <label for="acao-atacante">Atacante</label>
+                <select id="acao-atacante"></select>
+              </div>
+              <div class="campo">
+                <label for="acao-tipo">Ação</label>
+                <select id="acao-tipo"></select>
+              </div>
+              <div class="campo">
+                <label for="acao-alvo">Alvo</label>
+                <select id="acao-alvo"></select>
+              </div>
+            </div>
+
+            <p class="descricao-acao" id="acao-descricao"></p>
+
+            <div class="botoes-acao">
+              <button type="button" class="botao primario" id="btn-executar-acao">Executar ação</button>
+              <button type="button" class="botao secundario" id="btn-encerrar-turno">Encerrar turno</button>
+              <button type="button" class="botao texto" id="btn-abandonar">Abandonar batalha</button>
+            </div>
+          </div>
+
+          <div class="painel painel-historico">
+            <div class="titulo-painel">
+              <div>
+                <h3>Crônicas da batalha</h3>
+                <p class="texto-apoio">Cada golpe, cura e habilidade é registrado aqui.</p>
+              </div>
+            </div>
+            <ol class="lista-historico" id="historico-batalha"></ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= RESULTADO ============================= -->
+      <section id="tela-resultado" class="tela" aria-labelledby="resultado-titulo">
+        <div class="resultado-card" id="resultado-card">
+          <p class="sobrescrito" id="resultado-sobretitulo">Batalha</p>
+          <div class="resultado-emblema" id="resultado-emblema">♛</div>
+          <h2 id="resultado-titulo">Vitória!</h2>
+          <p class="resultado-descricao" id="resultado-descricao"></p>
+
+          <div class="resultado-info" id="resultado-info"></div>
+
+          <div class="botoes-resultado">
+            <button type="button" class="botao primario grande" id="btn-revanche">Nova batalha</button>
+            <button type="button" class="botao secundario grande" id="btn-voltar-menu">Voltar ao menu</button>
+          </div>
+
+          <details class="detalhes-resultado">
+            <summary>Ver histórico completo</summary>
+            <ol class="lista-historico resultado-historico" id="historico-resultado"></ol>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <span>Arena de Batalha 2.0</span>
+      <span>Programação Orientada a Objetos · ADS · IFPI</span>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
