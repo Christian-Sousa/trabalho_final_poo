@@ -134,3 +134,4 @@ export class Arqueiro extends Jogador {
     return Math.min(1, Math.max(0, valor));
   }
 }
+
