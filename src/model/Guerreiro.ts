@@ -1,108 +1,60 @@
+import { ATRIBUTOS_BASE, CRESCIMENTO } from '../data/estatisticas.js';
 import { Jogador } from './Jogador.js';
-import type { ContextoHabilidade, Habilidade, ResultadoAcao } from './tipos.js';
+import type { DefinicaoHabilidade, FonteAleatoria } from './tipos.js';
 
-/**
- * Guerreiro: possui bônus de ataque aplicado após o golpe comum.
- * A sobrescrita de atacar() reaproveita a implementação da classe base.
- */
+/** Guerreiro: dano físico consistente e presença de linha de frente. */
 export class Guerreiro extends Jogador {
-  private _ataqueBonus: number;
-
-  constructor(
-    id: number,
-    nome: string,
-    vidaMaxima: number,
-    forcaAtaque: number,
-    ataqueBonus: number
-  ) {
-    super(id, nome, vidaMaxima, forcaAtaque);
-    this._ataqueBonus = Jogador.normalizarPositivo(ataqueBonus);
+  constructor(id: number, nome: string, nivel = 1, xp = 0) {
+    super(id, nome, 'guerreiro', ATRIBUTOS_BASE.guerreiro, CRESCIMENTO.guerreiro, nivel, xp);
   }
 
-  override get classe(): string {
-    return 'Guerreiro';
-  }
-
-  get ataqueBonus(): number {
-    return this._ataqueBonus;
-  }
-
-  set ataqueBonus(valor: number) {
-    this._ataqueBonus = Number.isFinite(valor) && valor >= 0 ? valor : 0;
-  }
-
-  override get habilidades(): Habilidade[] {
+  protected override get catalogoHabilidades(): DefinicaoHabilidade[] {
     return [
       {
         id: 'golpe_brutal',
         nome: 'Golpe Brutal',
-        descricao: 'Um golpe devastador que soma o bônus de ataque ao dano.',
-        custo: 20,
-        alvo: 'inimigo'
-      }
-    ];
-  }
-
-  override atacar(alvo: Jogador): ResultadoAcao {
-    const ataquePrincipal = super.atacar(alvo);
-
-    if (alvo.estaVivo() && this._ataqueBonus > 0) {
-      const ataqueExtra = alvo.receberDano(this._ataqueBonus);
-
-      return {
-        ...ataquePrincipal,
-        dano: (ataquePrincipal.dano ?? 0) + ataqueExtra.danoRecebido,
-        danoAbsorvido:
-          (ataquePrincipal.danoAbsorvido ?? 0) + ataqueExtra.danoAbsorvido,
-        vidaRestante: alvo.vida,
-        observacao: 'Golpe adicional do guerreiro'
-      };
-    }
-
-    return ataquePrincipal;
-  }
-
-  override usarHabilidade(
-    habilidadeId: string,
-    contexto: ContextoHabilidade
-  ): ResultadoAcao[] {
-    if (habilidadeId !== 'golpe_brutal') {
-      return super.usarHabilidade(habilidadeId, contexto);
-    }
-
-    this.garantirVivo();
-    const alvo = this.exigirAlvo(contexto);
-    this.consumirEnergia(20);
-
-    const dano = Math.round(this.forcaAtaque * 1.8 + this.ataqueBonus);
-    const resultado = alvo.receberDano(dano);
-
-    return [
+        descricao: 'Um golpe pesado com 160% do poder de ataque.',
+        custo: 8,
+        tipo: 'ataque',
+        alvo: 'inimigo',
+        poder: 1.6,
+        nivel: 1,
+        icone: '⚔'
+      },
       {
-        tipo: 'habilidade',
-        autorId: this.id,
-        autor: this.nome,
-        alvoId: alvo.id,
-        alvo: alvo.nome,
-        habilidade: 'Golpe Brutal',
-        dano: resultado.danoRecebido,
-        danoAbsorvido: resultado.danoAbsorvido,
-        vidaRestante: alvo.vida,
-        recursoGasto: 20,
-        critico: false
+        id: 'grito_de_guerra',
+        nome: 'Grito de Guerra',
+        descricao: 'Aumenta o ataque de todos os aliados por 3 turnos.',
+        custo: 10,
+        tipo: 'suporte',
+        alvo: 'todosAliados',
+        poder: 0,
+        nivel: 3,
+        icone: '📢',
+        efeitoGarantido: { id: 'ataque_up', duracao: 3, potencia: 0.3 }
+      },
+      {
+        id: 'investida',
+        nome: 'Investida',
+        descricao: 'Avança contra o inimigo, causando 190% de dano e atordoando.',
+        custo: 12,
+        tipo: 'ataque',
+        alvo: 'inimigo',
+        poder: 1.9,
+        nivel: 6,
+        icone: '💥',
+        efeito: { id: 'congelamento', chance: 0.2, duracao: 1 }
       }
     ];
+  }
+
+  protected override calcularDanoFisicoBruto(rng: FonteAleatoria): number {
+    return super.calcularDanoFisicoBruto(rng) * 1.15;
   }
 
   override clonar(): Guerreiro {
-    const clone = new Guerreiro(
-      this.id,
-      this.nome,
-      this.vidaMaxima,
-      this.forcaAtaque,
-      this.ataqueBonus
-    );
-    clone.aplicarEstado(this.vida, this.energia);
+    const clone = new Guerreiro(this.id, this.nome, this.nivel, this.xp);
+    clone.restaurarEstado(this.paraDados());
     return clone;
   }
 }

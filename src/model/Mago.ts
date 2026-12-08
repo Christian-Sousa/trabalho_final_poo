@@ -1,157 +1,77 @@
-import { JogadorDerrotadoError } from '../errors/Erros.js';
+import { ATRIBUTOS_BASE, CRESCIMENTO } from '../data/estatisticas.js';
 import { Jogador } from './Jogador.js';
-import type { ContextoHabilidade, Habilidade, ResultadoAcao } from './tipos.js';
+import type { DefinicaoHabilidade, FonteAleatoria } from './tipos.js';
 
-/**
- * Mago: utiliza mana para magias. A mana é o recurso de energia
- * especializado desta classe, recuperável por método próprio e por habilidade.
- */
+/** Mago: conjura magias elementais e pode canalizar mana. */
 export class Mago extends Jogador {
-  constructor(
-    id: number,
-    nome: string,
-    vidaMaxima: number,
-    forcaAtaque: number,
-    mana = 100,
-    manaMaxima = 100
-  ) {
-    super(id, nome, vidaMaxima, forcaAtaque, manaMaxima);
-    this.definirEnergia(mana);
+  constructor(id: number, nome: string, nivel = 1, xp = 0) {
+    super(id, nome, 'mago', ATRIBUTOS_BASE.mago, CRESCIMENTO.mago, nivel, xp);
   }
 
-  override get classe(): string {
-    return 'Mago';
-  }
-
-  override get recursoNome(): string {
-    return 'Mana';
-  }
-
-  get mana(): number {
-    return this.energia;
-  }
-
-  set mana(novaMana: number) {
-    this.definirEnergia(novaMana);
-  }
-
-  get manaMaxima(): number {
-    return this.energiaMaxima;
-  }
-
-  override get habilidades(): Habilidade[] {
+  protected override get catalogoHabilidades(): DefinicaoHabilidade[] {
     return [
       {
         id: 'bola_de_fogo',
         nome: 'Bola de Fogo',
-        descricao: 'Conjura uma esfera flamejante com dano mágico elevado.',
-        custo: 25,
-        alvo: 'inimigo'
+        descricao: 'Uma esfera flamejante que causa dano mágico e pode queimar.',
+        custo: 12,
+        tipo: 'magia',
+        alvo: 'inimigo',
+        poder: 1.65,
+        nivel: 1,
+        icone: '🔥',
+        efeito: { id: 'queimadura', chance: 0.35, duracao: 2 }
+      },
+      {
+        id: 'lanca_de_gelo',
+        nome: 'Lança de Gelo',
+        descricao: 'Perfura o alvo com gelo e pode congelá-lo por um turno.',
+        custo: 14,
+        tipo: 'magia',
+        alvo: 'inimigo',
+        poder: 1.5,
+        nivel: 3,
+        icone: '❄',
+        efeito: { id: 'congelamento', chance: 0.25, duracao: 1 }
       },
       {
         id: 'meditar',
         nome: 'Meditar',
-        descricao: 'Canaliza energia arcana e recupera 35 de mana.',
+        descricao: 'Canaliza energia arcana e recupera 40 de mana.',
         custo: 0,
-        alvo: 'proprio'
+        tipo: 'suporte',
+        alvo: 'proprio',
+        poder: 0,
+        nivel: 4,
+        icone: '🔷',
+        recuperaMana: 40
+      },
+      {
+        id: 'tempestade_arcana',
+        nome: 'Tempestade Arcana',
+        descricao: 'Uma tempestade de energia atinge todos os inimigos.',
+        custo: 28,
+        tipo: 'magia',
+        alvo: 'todosInimigos',
+        poder: 1.35,
+        nivel: 7,
+        icone: '⚡',
+        efeito: { id: 'queimadura', chance: 0.2, duracao: 2 }
       }
     ];
   }
 
-  recuperarMana(quantidade: number): number {
-    return this.recuperarEnergia(quantidade);
-  }
-
-  /** Ataque mágico original: consome 10 de mana e causa o dobro de dano. */
-  override atacar(alvo: Jogador): ResultadoAcao {
-    this.garantirVivo();
-
-    if (!alvo.estaVivo()) {
-      throw new JogadorDerrotadoError(alvo.nome);
-    }
-
-    if (this.mana >= 10) {
-      this.consumirEnergia(10);
-      const resultado = alvo.receberDano(this.forcaAtaque * 2);
-
-      return {
-        tipo: 'ataque',
-        autorId: this.id,
-        autor: this.nome,
-        alvoId: alvo.id,
-        alvo: alvo.nome,
-        habilidade: 'Magia Arcana',
-        dano: resultado.danoRecebido,
-        danoAbsorvido: resultado.danoAbsorvido,
-        vidaRestante: alvo.vida,
-        recursoGasto: 10,
-        critico: false
-      };
-    }
-
-    return super.atacar(alvo);
-  }
-
-  override usarHabilidade(
-    habilidadeId: string,
-    contexto: ContextoHabilidade
-  ): ResultadoAcao[] {
-    if (habilidadeId === 'bola_de_fogo') {
-      this.garantirVivo();
-      const alvo = this.exigirAlvo(contexto);
-      this.consumirEnergia(25);
-
-      const resultado = alvo.receberDano(this.forcaAtaque * 2.4);
-
-      return [
-        {
-          tipo: 'habilidade',
-          autorId: this.id,
-          autor: this.nome,
-          alvoId: alvo.id,
-          alvo: alvo.nome,
-          habilidade: 'Bola de Fogo',
-          dano: resultado.danoRecebido,
-          danoAbsorvido: resultado.danoAbsorvido,
-          vidaRestante: alvo.vida,
-          recursoGasto: 25,
-          critico: false
-        }
-      ];
-    }
-
-    if (habilidadeId === 'meditar') {
-      this.garantirVivo();
-      const recuperado = this.recuperarMana(35);
-
-      return [
-        {
-          tipo: 'recurso',
-          autorId: this.id,
-          autor: this.nome,
-          alvoId: this.id,
-          alvo: this.nome,
-          habilidade: 'Meditar',
-          recursoRecuperado: recuperado,
-          recursoNome: this.recursoNome,
-          observacao: 'Canalização arcana'
-        }
-      ];
-    }
-
-    return super.usarHabilidade(habilidadeId, contexto);
+  protected override calcularDanoHabilidade(
+    habilidade: DefinicaoHabilidade,
+    rng: FonteAleatoria
+  ): number {
+    const dano = super.calcularDanoHabilidade(habilidade, rng);
+    return habilidade.tipo === 'magia' ? dano * 1.15 : dano;
   }
 
   override clonar(): Mago {
-    const clone = new Mago(
-      this.id,
-      this.nome,
-      this.vidaMaxima,
-      this.forcaAtaque,
-      this.mana,
-      this.manaMaxima
-    );
-    clone.aplicarEstado(this.vida, this.energia);
+    const clone = new Mago(this.id, this.nome, this.nivel, this.xp);
+    clone.restaurarEstado(this.paraDados());
     return clone;
   }
 }

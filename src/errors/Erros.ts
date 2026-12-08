@@ -1,8 +1,8 @@
 /**
- * Erros de domínio da aplicação.
+ * Exceções de domínio.
  *
- * Todos herdam de ErroDeJogo para que o Controller consiga tratar
- * erros conhecidos de forma uniforme, sem depender de mensagens soltas.
+ * Todas herdam de ErroDeJogo para que o Controller possa tratar erros
+ * previsíveis de forma uniforme e exibir mensagens compreensíveis.
  */
 
 export class ErroDeJogo extends Error {
@@ -65,5 +65,29 @@ export class EquipeNaoEncontradaError extends ErroDeJogo {
 export class DadosInvalidosError extends ErroDeJogo {
   constructor(mensagem: string) {
     super(mensagem);
+  }
+}
+
+export class ItemInsuficienteError extends ErroDeJogo {
+  constructor(nome: string) {
+    super(`Você não possui ${nome} suficiente no inventário.`);
+  }
+}
+
+export class EquipamentoInvalidoError extends ErroDeJogo {
+  constructor(mensagem: string) {
+    super(mensagem);
+  }
+}
+
+export class SalvamentoInvalidoError extends ErroDeJogo {
+  constructor(mensagem = 'O arquivo de salvamento é inválido ou pertence a outra versão do jogo.') {
+    super(mensagem);
+  }
+}
+
+export class GrupoCheioError extends ErroDeJogo {
+  constructor(limite: number) {
+    super(`O grupo já possui o limite de ${limite} integrantes ativos.`);
   }
 }

@@ -1,137 +1,62 @@
-import { DadosInvalidosError, JogadorDerrotadoError } from '../errors/Erros.js';
+import { ATRIBUTOS_BASE, CRESCIMENTO } from '../data/estatisticas.js';
 import { Jogador } from './Jogador.js';
-import type { ContextoHabilidade, Habilidade, ResultadoAcao } from './tipos.js';
+import type { DefinicaoHabilidade } from './tipos.js';
 
-/**
- * Arqueiro: possui chance de acerto crítico no ataque comum e uma
- * habilidade que garante o crítico.
- */
+/** Arqueiro: alta velocidade, críticos frequentes e ataques múltiplos. */
 export class Arqueiro extends Jogador {
-  private _chanceCritico: number;
-  private _multiplicadorCritico: number;
-
-  constructor(
-    id: number,
-    nome: string,
-    vidaMaxima: number,
-    forcaAtaque: number,
-    chanceCritico = 0.25,
-    multiplicadorCritico = 1.75
-  ) {
-    super(id, nome, vidaMaxima, forcaAtaque);
-    this._chanceCritico = Arqueiro.normalizarChance(chanceCritico);
-    this._multiplicadorCritico =
-      Number.isFinite(multiplicadorCritico) && multiplicadorCritico > 1
-        ? multiplicadorCritico
-        : 1.75;
+  constructor(id: number, nome: string, nivel = 1, xp = 0) {
+    super(id, nome, 'arqueiro', ATRIBUTOS_BASE.arqueiro, CRESCIMENTO.arqueiro, nivel, xp);
   }
 
-  override get classe(): string {
-    return 'Arqueiro';
-  }
-
-  get chanceCritico(): number {
-    return this._chanceCritico;
-  }
-
-  set chanceCritico(valor: number) {
-    this._chanceCritico = Arqueiro.normalizarChance(valor);
-  }
-
-  get multiplicadorCritico(): number {
-    return this._multiplicadorCritico;
-  }
-
-  override get habilidades(): Habilidade[] {
+  protected override get catalogoHabilidades(): DefinicaoHabilidade[] {
     return [
       {
         id: 'flecha_certeira',
         nome: 'Flecha Certeira',
-        descricao: 'Dispara uma flecha que sempre causa dano crítico.',
-        custo: 25,
-        alvo: 'inimigo'
-      }
-    ];
-  }
-
-  override atacar(alvo: Jogador): ResultadoAcao {
-    this.garantirVivo();
-
-    if (!alvo.estaVivo()) {
-      throw new JogadorDerrotadoError(alvo.nome);
-    }
-
-    if (Math.random() < this._chanceCritico) {
-      return this.causarDanoCritico(alvo, this.forcaAtaque, 'Acerto crítico');
-    }
-
-    return super.atacar(alvo);
-  }
-
-  override usarHabilidade(
-    habilidadeId: string,
-    contexto: ContextoHabilidade
-  ): ResultadoAcao[] {
-    if (habilidadeId !== 'flecha_certeira') {
-      return super.usarHabilidade(habilidadeId, contexto);
-    }
-
-    this.garantirVivo();
-    const alvo = this.exigirAlvo(contexto);
-    this.consumirEnergia(25);
-
-    const resultado = this.causarDanoCritico(alvo, this.forcaAtaque, 'Flecha Certeira');
-
-    return [
+        descricao: 'Uma flecha que sempre causa dano crítico.',
+        custo: 10,
+        tipo: 'ataque',
+        alvo: 'inimigo',
+        poder: 1.65,
+        nivel: 1,
+        icone: '🏹',
+        sempreCritico: true
+      },
       {
-        ...resultado,
-        tipo: 'habilidade',
-        habilidade: 'Flecha Certeira',
-        recursoGasto: 25
+        id: 'tiro_duplo',
+        nome: 'Tiro Duplo',
+        descricao: 'Dispara duas flechas e pode provocar sangramento.',
+        custo: 9,
+        tipo: 'ataque',
+        alvo: 'inimigo',
+        poder: 0.85,
+        golpes: 2,
+        nivel: 3,
+        icone: '🎯',
+        efeito: { id: 'sangramento', chance: 0.35, duracao: 3 }
+      },
+      {
+        id: 'chuva_de_flechas',
+        nome: 'Chuva de Flechas',
+        descricao: 'Uma saraivada atinge todos os inimigos.',
+        custo: 16,
+        tipo: 'ataque',
+        alvo: 'todosInimigos',
+        poder: 1.05,
+        nivel: 5,
+        icone: '☄',
+        efeito: { id: 'sangramento', chance: 0.2, duracao: 2 }
       }
     ];
+  }
+
+  protected override calcularChanceCritico(): number {
+    return Math.min(0.75, super.calcularChanceCritico() + 0.15);
   }
 
   override clonar(): Arqueiro {
-    const clone = new Arqueiro(
-      this.id,
-      this.nome,
-      this.vidaMaxima,
-      this.forcaAtaque,
-      this.chanceCritico,
-      this.multiplicadorCritico
-    );
-    clone.aplicarEstado(this.vida, this.energia);
+    const clone = new Arqueiro(this.id, this.nome, this.nivel, this.xp);
+    clone.restaurarEstado(this.paraDados());
     return clone;
   }
-
-  private causarDanoCritico(
-    alvo: Jogador,
-    danoBase: number,
-    observacao: string
-  ): ResultadoAcao {
-    const dano = Math.round(danoBase * this._multiplicadorCritico);
-    const resultado = alvo.receberDano(dano);
-
-    return {
-      tipo: 'ataque',
-      autorId: this.id,
-      autor: this.nome,
-      alvoId: alvo.id,
-      alvo: alvo.nome,
-      dano: resultado.danoRecebido,
-      danoAbsorvido: resultado.danoAbsorvido,
-      vidaRestante: alvo.vida,
-      critico: true,
-      observacao
-    };
-  }
-
-  private static normalizarChance(valor: number): number {
-    if (!Number.isFinite(valor)) {
-      throw new DadosInvalidosError('A chance de crítico deve ser um número entre 0 e 1.');
-    }
-    return Math.min(1, Math.max(0, valor));
-  }
 }
-
