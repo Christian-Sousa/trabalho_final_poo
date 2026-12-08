@@ -2,8 +2,11 @@
   "name": "arena-de-batalha",
   "version": "1.0.0",
   "private": true,
-  "description": "Arena de Batalha 2.0 - jogo de RPG por turnos em TypeScript com arquitetura MVC.",
+  "description": "O Juramento Quebrado - RPG de turnos em TypeScript com exploração.",
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "watch": "tsc -p tsconfig.json --watch",
