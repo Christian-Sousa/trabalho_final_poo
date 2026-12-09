@@ -20,7 +20,7 @@ RPG de turnos feito em **TypeScript**, **HTML5** e **CSS3**, sem frameworks e se
 
 Heindar vive sob um céu eternamente encoberto. Vozes estranhas sobem de poços e cavernas, e criaturas corrompidas deixaram de temer a luz. O rei enviou cavaleiros para investigar; nenhum voltou.
 
-O protagonista é um jovem aventureiro de **Brumafria**. Há noventa e três dias o sol não nasce sobre Heindar, e a vila vive sob uma noite eterna. O Mestre Aldric o recebe na praça e o faz jurar uma classe antes de partir.
+O protagonista é um jovem aventureiro de **Brumafria**. Há noventa e três dias o sol não nasce sobre Heindar, e a vila vive sob uma noite eterna. O Mestre Aldemar o recebe na praça e o faz escolher seu destino antes de partir.
 
 A jornada percorre seis áreas separadas, ligadas por portais:
 
