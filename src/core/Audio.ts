@@ -1,4 +1,4 @@
-import { ASSETS, type NomeEfeitoSonoro, type NomeMusica } from '../data/assets.js';
+import { ASSETS, EFEITOS_COM_ARQUIVO, type NomeEfeitoSonoro, type NomeMusica } from '../data/assets.js';
 
 type TemaAudio = NomeMusica | string;
 
@@ -32,6 +32,8 @@ export class AudioJogo {
   private _contexto: AudioContext | null = null;
   private _osciladores: Array<{ osc: OscillatorNode; ganho: GainNode }> = [];
   private _efeitosFalhos = new Set<string>();
+  /** Tema que o navegador bloqueou (autoplay) e que toca no primeiro gesto. */
+  private _pendente: TemaAudio | null = null;
 
   get mutado(): boolean {
     return this._mutado;
@@ -41,10 +43,20 @@ export class AudioJogo {
     return this._temaAtual;
   }
 
+  /**
+   * Chamado em qualquer clique/tecla. Libera o AudioContext e, se a música da
+   * tela inicial foi bloqueada pela política de autoplay do navegador, toca
+   * agora (antes ela só voltava ao desativar e reativar o som no menu).
+   */
   desbloquear(): void {
     const contexto = this.garantirContexto();
     if (contexto && contexto.state === 'suspended') {
       void contexto.resume();
+    }
+    if (this._pendente && !this._mutado) {
+      const tema = this._pendente;
+      this._pendente = null;
+      this.tocarMusica(tema, true);
     }
   }
 
@@ -61,11 +73,13 @@ export class AudioJogo {
   }
 
   tocarMusica(tema: TemaAudio, forcar = false): void {
-    if (!forcar && this._temaAtual === tema) {
+    const ativa = this._elemento !== null || this._osciladores.length > 0;
+    if (!forcar && this._temaAtual === tema && (ativa || this._mutado)) {
       return;
     }
     this.pararMusica();
     this._temaAtual = tema;
+    this._pendente = null;
     if (this._mutado) {
       return;
     }
@@ -74,28 +88,43 @@ export class AudioJogo {
     elemento.loop = true;
     elemento.volume = 0.28;
     elemento.preload = 'auto';
+    // Guardamos o elemento já agora: assim pararMusica() sempre consegue
+    // silenciá-lo, mesmo que o play() ainda não tenha resolvido.
+    this._elemento = elemento;
 
-    elemento
-      .play()
-      .then(() => {
-        if (this._temaAtual !== tema || this._mutado) {
-          elemento.pause();
-          return;
-        }
-        this._elemento = elemento;
-      })
-      .catch(() => {
-        if (this._temaAtual === tema && !this._mutado) {
-          this.iniciarSintese(tema);
-        }
-      });
+    const falhar = (bloqueado: boolean): void => {
+      if (this._elemento !== elemento || this._temaAtual !== tema) {
+        return; // o tema já mudou
+      }
+      this._elemento = null;
+      if (bloqueado) {
+        // Autoplay bloqueado: espera o primeiro gesto do jogador.
+        this._pendente = tema;
+        return;
+      }
+      if (!this._mutado) {
+        this.iniciarSintese(tema);
+      }
+    };
+
+    elemento.addEventListener('error', () => falhar(false), { once: true });
+    elemento.play().catch((erro: unknown) => {
+      const nome = erro instanceof DOMException ? erro.name : '';
+      if (nome === 'AbortError') {
+        return; // interrompido por troca de faixa
+      }
+      falhar(nome === 'NotAllowedError');
+    });
   }
 
   pararMusica(): void {
+    this._pendente = null;
     if (this._elemento) {
-      this._elemento.pause();
-      this._elemento.src = '';
+      const antigo = this._elemento;
       this._elemento = null;
+      antigo.pause();
+      antigo.removeAttribute('src');
+      antigo.load();
     }
     for (const { osc, ganho } of this._osciladores) {
       try {
@@ -113,7 +142,7 @@ export class AudioJogo {
       return;
     }
 
-    if (!this._efeitosFalhos.has(nome)) {
+    if (!this._efeitosFalhos.has(nome) && EFEITOS_COM_ARQUIVO.has(nome)) {
       const elemento = new Audio(ASSETS.efeito(nome));
       elemento.volume = 0.4;
       elemento

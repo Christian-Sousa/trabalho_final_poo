@@ -309,7 +309,7 @@ export const MODELOS_CHEFE: Record<string, ModeloChefe> = {
   },
   dama_lamento: {
     id: 'dama_lamento',
-    nome: 'A Dama do Lamento',
+    nome: 'A Lamentadora',
     tipo: 'Guardiã do Pântano',
     classeVisual: 'mago',
     forma: 'dama',

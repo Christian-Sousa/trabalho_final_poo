@@ -8,6 +8,7 @@ import type { Jogador } from './Jogador.js';
  */
 
 export type ClasseId =
+  | 'sem_classe'
   | 'guerreiro'
   | 'mago'
   | 'arqueiro'
@@ -42,7 +43,7 @@ export type AlvoHabilidade =
   | 'proprio'
   | 'aliadoCaido';
 
-export type TipoItem = 'consumivel' | 'arma' | 'armadura' | 'acessorio' | 'material';
+export type TipoItem = 'consumivel' | 'arma' | 'armadura' | 'acessorio' | 'material' | 'chave';
 
 export type SlotEquipamento = 'arma' | 'armadura' | 'acessorio';
 
@@ -226,6 +227,8 @@ export interface AcaoDeclarada {
   habilidadeId?: string;
   itemId?: string;
   alvoId?: number;
+  /** Aliado protegido quando a ação é Defender. */
+  protegeId?: number;
 }
 
 export interface AcaoDisponivel {
@@ -300,6 +303,7 @@ export interface MetaSalvamento {
   nomeJogo?: string;
   area?: string;
   nivelMedio?: number;
+  nivelProtagonista?: number;
   tempoJogo?: number;
   salvoEm?: number;
   criadoEm?: number;
@@ -308,7 +312,7 @@ export interface MetaSalvamento {
 export interface LinhaDialogo {
   orador?: string;
   texto: string;
-  retratoClasse?: ClasseId | 'npc' | 'rei' | 'lich' | 'viajante';
+  retratoClasse?: ClasseId | 'npc' | 'rei' | 'lich' | 'viajante' | (string & {});
   escolhas?: EscolhaDialogo[];
   aoEntrar?: string;
   /** Ação de domínio executada quando a linha é encerrada. */
@@ -383,6 +387,8 @@ export interface EncontroBatalha {
   dialogoAntes?: string;
   dialogoDepois?: string;
   flagVitoria?: string;
+  /** Itens-chave entregues automaticamente ao vencer (fragmentos, machado, lágrima...). */
+  itensVitoria?: string[];
   ouroBonus?: number;
   musica?: string;
 }

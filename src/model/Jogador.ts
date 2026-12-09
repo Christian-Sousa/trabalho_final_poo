@@ -24,6 +24,7 @@ import type {
 } from './tipos.js';
 
 export const NOMES_CLASSES: Record<ClasseId, string> = {
+  sem_classe: 'Sem classe',
   guerreiro: 'Guerreiro',
   mago: 'Mago',
   arqueiro: 'Arqueiro',
@@ -360,7 +361,7 @@ export class Jogador {
   }
 
   get pv(): number {
-    return this._pv;
+    return Math.floor(this._pv);
   }
 
   get manaMaximo(): number {
@@ -368,7 +369,7 @@ export class Jogador {
   }
 
   get mana(): number {
-    return this._mana;
+    return Math.floor(this._mana);
   }
 
   get ataque(): number {
@@ -553,6 +554,12 @@ export class Jogador {
     const anterior = this._efeitos.length;
     this._efeitos = this._efeitos.filter((efeito) => !negativos.includes(efeito.id));
     return anterior - this._efeitos.length;
+  }
+
+  limparTodosEfeitos(): number {
+    const anterior = this._efeitos.length;
+    this._efeitos = [];
+    return anterior;
   }
 
   processarInicioTurno(): ResultadoAcao[] {
@@ -1019,17 +1026,31 @@ export class Jogador {
     return resultados;
   }
 
-  defender(): ResultadoAcao {
+  defender(protegido?: Jogador): ResultadoAcao {
     this.garantirVivo();
-    this.aplicarEfeito('guarda', 2, 0.5, this.id);
+    const alvo = protegido && protegido !== this && protegido.estaVivo() ? protegido : this;
+    if (alvo === this) {
+      this.aplicarEfeito('guarda', 2, 0.5, this.id);
+      return {
+        tipo: 'defesa',
+        autorId: this.id,
+        autor: this.nome,
+        alvoId: this.id,
+        alvo: this.nome,
+        habilidade: 'Defender',
+        mensagem: `${this.nome} assume uma postura defensiva.`
+      };
+    }
+
+    alvo.aplicarEfeito('guarda', 2, 0.5, this.id);
     return {
       tipo: 'defesa',
       autorId: this.id,
       autor: this.nome,
-      alvoId: this.id,
-      alvo: this.nome,
+      alvoId: alvo.id,
+      alvo: alvo.nome,
       habilidade: 'Defender',
-      mensagem: `${this.nome} assume uma postura defensiva.`
+      mensagem: `${this.nome} protege ${alvo.nome} e absorve parte do próximo golpe.`
     };
   }
 

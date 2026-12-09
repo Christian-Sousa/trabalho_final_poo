@@ -10,6 +10,7 @@ import { Mago } from '../model/Mago.js';
 import { Necromante } from '../model/Necromante.js';
 import { Ninja } from '../model/Ninja.js';
 import { Paladino } from '../model/Paladino.js';
+import { SemClasse } from '../model/SemClasse.js';
 import { Vampiro } from '../model/Vampiro.js';
 import type { ClasseId } from '../model/tipos.js';
 import { itensIniciaisPorClasse } from './itens.js';
@@ -26,6 +27,16 @@ export interface InfoClasse {
 }
 
 export const CLASSES: Record<ClasseId, InfoClasse> = {
+  sem_classe: {
+    id: 'sem_classe',
+    nome: 'Sem classe',
+    papel: 'Ainda não jurou',
+    descricao: 'Um viajante comum. Sem habilidades de classe, mas com o mesmo nível e os mesmos equipamentos quando o juramento for feito.',
+    cor: '#9a8f7c',
+    icone: '◇',
+    armaInicial: 'espada_aprendiz',
+    armaduraInicial: 'tunica_viagem'
+  },
   guerreiro: {
     id: 'guerreiro',
     nome: 'Guerreiro',
@@ -166,6 +177,8 @@ export function criarPersonagem(
 
 function fabricar(classe: ClasseId, id: number, nome: string, nivel: number, xp: number): Jogador {
   switch (classe) {
+    case 'sem_classe':
+      return new SemClasse(id, nome, nivel, xp);
     case 'guerreiro':
       return new Guerreiro(id, nome, nivel, xp);
     case 'mago':

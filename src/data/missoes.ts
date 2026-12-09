@@ -3,40 +3,41 @@ import type { DefinicaoQuest } from '../model/tipos.js';
 export const MISSOES: DefinicaoQuest[] = [
   {
     id: 'prologo',
-    titulo: 'O Juramento Quebrado',
+    titulo: 'O Primeiro Juramento',
     descricao:
-      'Um viajante encapuzado chegou a Brumafria. Ele fala de três guardiões e de algo antigo dormindo sob a terra.',
-    objetivo: 'Fale com o Viajante Encourado na praça da vila.',
-    recompensa: 'Lia entra no grupo; equipamento inicial.',
+      'A noite não termina há três meses. Em Brumafria, um mestre espera alguém disposto a escolher uma classe e carregar o juramento.',
+    objetivo: 'Fale com Mestre Aldric, escolha sua classe e convide Lia para o grupo.',
+    recompensa: 'Classe do protagonista, Lia no grupo e passagem liberada pelos guardas.',
     principal: true,
-    flagConcluida: 'prologo_concluido'
+    flagConcluida: 'recrutou_lia'
   },
   {
     id: 'guardioes',
     titulo: 'Os Três Guardiões',
     descricao:
-      'Três guardiões despertaram: um na floresta, um no pântano e um na fortaleza. Cada um carrega um fragmento do primeiro juramento.',
-    objetivo: 'Derrote O Lenhador Oco, A Dama do Lamento e O Cavaleiro do Abismo.',
-    recompensa: 'Acesso ao Castelo de Heindar.',
+      'Três guardiões mantêm o selo: o Lenhador Oco na floresta, A Lamentadora no pântano e o Cavaleiro do Abismo na fortaleza. Cada um carrega um fragmento do juramento.',
+    objetivo:
+      'Pegue o machado do Lenhador Oco, apague o incêndio com a Lágrima de Cristal e derrote os três guardiões.',
+    recompensa: 'Três fragmentos do juramento e a nota do Cavaleiro.',
     principal: true,
     flagConcluida: 'guardioes_derrotados'
   },
   {
     id: 'castelo',
-    titulo: 'A Coroa Podre',
+    titulo: 'A Chave da Biblioteca',
     descricao:
-      'Com os três guardiões caídos, o portão do castelo já não pode ignorar você. O rei Aldric IV precisa responder por Heindar.',
-    objetivo: 'Vá ao portão do Castelo de Heindar e enfrente a verdade.',
-    recompensa: 'Abertura do Santuário do Primeiro Juramento.',
+      'A nota do Cavaleiro do Abismo revela que a chave do Castelo Antigo está na biblioteca do rei. O monarca sabe mais do que admite.',
+    objetivo: 'Leve a nota ao Bibliotecário Ordo, pegue a Chave da Biblioteca e abra o portão do Castelo Antigo.',
+    recompensa: 'Acesso aos tabletes do Castelo Antigo.',
     principal: true,
-    flagConcluida: 'rei_revelado'
+    flagConcluida: 'portao_ruinas_aberto'
   },
   {
     id: 'santuario',
-    titulo: 'O Primeiro Juramento',
+    titulo: 'A Coroa Podre',
     descricao:
-      'Sob as ruínas do castelo antigo, o primeiro juramento ainda pulsa. O que dorme lá embaixo não pode ser deixado livre.',
-    objetivo: 'Desça ao Santuário e derrote Aldric IV, o Rei Corrompido.',
+      'Os tabletes revelam que o rei antigo selou o Devorador e que o rei atual tentou desfazer o selo. A quarta parte dorme no trono de Brumafria.',
+    objetivo: 'Volte ao trono e enfrente Aldemar, o Rei Corrompido.',
     recompensa: 'O fim da noite eterna.',
     principal: true,
     flagConcluida: 'jogo_concluido'

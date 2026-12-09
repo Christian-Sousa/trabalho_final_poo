@@ -1,7 +1,7 @@
 import { Armazenamento } from '../core/Armazenamento.js';
 import { AudioJogo } from '../core/Audio.js';
 import { Rng } from '../core/Rng.js';
-import { ASSETS, type NomeEfeitoSonoro } from '../data/assets.js';
+import { ASSETS, musicaDeBatalha, retratoDoOrador, type NomeEfeitoSonoro } from '../data/assets.js';
 import { CLASSES } from '../data/classes.js';
 import { obterEncontro } from '../data/encontros.js';
 import { obterDialogo } from '../data/historia.js';
@@ -24,6 +24,7 @@ import {
   Portal,
   Portao
 } from '../model/Entidade.js';
+import { Inimigo } from '../model/Inimigo.js';
 import type { Jogador } from '../model/Jogador.js';
 import { Mundo } from '../model/Mundo.js';
 import type {
@@ -67,6 +68,7 @@ const NOME_SOREN = 'Soren';
 const NOME_DARIAN = 'Darian';
 
 const FLAGS_GUARDIOES = ['guardiao_floresta', 'guardiao_pantano', 'guardiao_fortaleza'];
+const ITENS_GUARDIOES = ['machado_lenhador', 'lagrima_cristal', 'nota_cavaleiro'];
 
 interface DialogoAtivo {
   id: string;
@@ -261,7 +263,8 @@ export class JogoController {
     this._dialogo = null;
     this._view.fecharSobreposicao();
     this._mostrarMundo();
-    this._abrirDialogo('abertura');
+    // Quem conta a história é o Mestre Aldric, sem cena narrada antes.
+    this._abrirDialogo('mestre_juramento');
   }
 
   private _continuar(): void {
@@ -350,51 +353,30 @@ export class JogoController {
     if (campanha.temFlag('jogo_concluido')) {
       return 'O juramento foi restaurado. O sol voltou a Heindar.';
     }
-    if (campanha.temFlag('rei_revelado')) {
-      return 'Desça ao Santuário do Primeiro Juramento pelas ruínas ao sul.';
+    if (campanha.temFlag('tabletes_lidos')) {
+      return 'Volte ao trono de Brumafria e confronte o rei.';
     }
     if (campanha.temFlag('guardioes_derrotados')) {
-      return 'Os três guardiões caíram. Vá ao portão do castelo, ao sul da vila.';
+      return 'Leve a nota do Cavaleiro ao Bibliotecário Ordo, no castelo do rei, e pegue a Chave da Biblioteca.';
     }
-    if (!campanha.temFlag('prologo_concluido')) {
-      return 'Fale com o Viajante Encourado na praça de Brumafria.';
+    if (!campanha.temFlag('classe_escolhida')) {
+      return 'Fale com Mestre Aldric na praça e escolha sua classe.';
     }
-    const derrotados = FLAGS_GUARDIOES.filter((flag) => campanha.temFlag(flag)).length;
-    return `Derrote os três guardiões (${derrotados}/3): floresta, pântano e fortaleza.`;
+    if (!campanha.temFlag('recrutou_lia')) {
+      return 'Convide Lia para o grupo antes de sair de Brumafria.';
+    }
+    if (!campanha.temFlag('guardiao_floresta')) {
+      return 'Siga para a Floresta dos Sussurros e derrote o Lenhador Oco.';
+    }
+    if (!campanha.temFlag('guardiao_pantano')) {
+      return 'Use o machado na árvore caída e derrote A Lamentadora no pântano.';
+    }
+    return 'Apague o incêndio com a Lágrima de Cristal e derrote o Cavaleiro do Abismo na fortaleza.';
   }
 
   private _regiao(): string {
-    const campanha = this._campanha;
     const mundo = this._mundo;
-    if (!campanha || !mundo) {
-      return 'Heindar';
-    }
-    const mapa = mundo.mapaAtual;
-    if (mapa.id === 'santuario') {
-      return 'Sob as ruínas';
-    }
-    const x = campanha.posicaoX / 32;
-    const y = campanha.posicaoY / 32;
-
-    // Áreas ao norte ficam acima da vila; cada caminho leva a um guardião.
-    if (y < 40) {
-      if (x < 30) {
-        return 'Floresta dos Sussurros';
-      }
-      if (x > 66) {
-        return 'Fortaleza do Abismo';
-      }
-      if (y < 35) {
-        return 'Pântano dos Lamentos';
-      }
-    }
-    if (y < 66) {
-      return 'Brumafria';
-    }
-    if (y < 87) {
-      return 'Castelo de Heindar';
-    }
-    return 'Ruínas do Castelo Antigo';
+    return mundo?.mapaAtual.nome ?? 'Heindar';
   }
 
   private _promptInteracao(): string | null {
@@ -501,6 +483,7 @@ export class JogoController {
         }
         return;
       case 'texto':
+        this._registrarLeitura(resultado.titulo, entidadeId);
         this._view.mostrarTexto(resultado.titulo, resultado.texto);
         return;
       case 'sistema':
@@ -522,7 +505,7 @@ export class JogoController {
     const nome = entidade?.rotulo ?? 'Cristal de memória';
     campanha.curarGrupo();
     campanha.pontoSalvamento = nome;
-    this._audio.tocarMusica('vila');
+    this._audio.tocarMusica(mundo.mapaAtual.musica);
     this._som('cura');
     this._view.avisar(`${nome} pulsa. O grupo recupera PV e mana.`, 'sucesso');
     this._abrirSlots('salvar');
@@ -570,7 +553,6 @@ export class JogoController {
     }
     if (id === 'revelacao_rei') {
       campanha.definirFlag('rei_revelado');
-      campanha.definirFlag('santuario_aberto');
       this._verificarProgresso();
     }
   }
@@ -583,7 +565,7 @@ export class JogoController {
     this._view.mostrarDialogo(
       linha.orador,
       linha.texto,
-      linha.retratoClasse,
+      retratoDoOrador(linha.orador) ?? linha.retratoClasse,
       linha.escolhas,
       dialogo.indice,
       dialogo.linhas.length
@@ -679,7 +661,11 @@ export class JogoController {
     try {
       switch (nome) {
         case 'concluir_prologo':
-          this._concluirPrologo();
+        case 'conceder_classe':
+          this._concederClasse((partes[0] ?? 'guerreiro') as ClasseId);
+          return;
+        case 'recrutar_lia':
+          this._recrutarLia();
           return;
         case 'abrir_loja':
           this._abrirLoja(partes[0] ?? 'loja_brumafria');
@@ -697,6 +683,10 @@ export class JogoController {
           this._abrirRecrutamento();
           return;
         case 'recrutar_nara':
+          if (!this._temLia()) {
+            this._view.avisar('Lia precisa cuidar dos ferimentos de Nara primeiro.', 'erro');
+            return;
+          }
           this._recrutar('arqueiro', NOME_NARA, 'recrutou_nara');
           return;
         case 'recrutar_soren':
@@ -704,6 +694,21 @@ export class JogoController {
           return;
         case 'recrutar_darian':
           this._recrutar('paladino', NOME_DARIAN, 'recrutou_darian');
+          return;
+        case 'pegar_chave':
+          this._pegarChaveBiblioteca();
+          return;
+        case 'apagar_fogo':
+          this._apagarFogo();
+          return;
+        case 'abrir_castelo_antigo':
+          this._abrirCasteloAntigo();
+          return;
+        case 'marcar_rei_ordem':
+          this._definirFlag('rei_ordem');
+          return;
+        case 'iniciar_chefe_final':
+          this._iniciarChefeFinal();
           return;
         case 'iniciar_encontro': {
           const encontro = obterEncontro(partes[0] ?? '');
@@ -722,16 +727,38 @@ export class JogoController {
     }
   }
 
-  private _concluirPrologo(): void {
+  private _concederClasse(classe: ClasseId): void {
     const campanha = this._campanha;
     if (!campanha) {
       return;
     }
-    if (campanha.temFlag('prologo_concluido')) {
+    if (campanha.temFlag('classe_escolhida')) {
+      this._view.avisar('Sua classe já foi jurada. O juramento não se desfaz.', 'info');
       return;
     }
-    campanha.definirFlag('prologo_concluido');
-    const lia = campanha.recrutarCompanheiro(
+    const promovido = campanha.concederClasse(classe);
+    campanha.definirFlag('classe_escolhida');
+    campanha.adicionarItem('erva_curativa', 2);
+    this._definirFlag('classe_escolhida');
+    this._som('levelup');
+    this._view.avisar(
+      promovido
+        ? `${promovido.nome} jurou o caminho de ${CLASSES[classe].nome}. PV, MP e equipamentos foram preservados.`
+        : 'O juramento já tem uma classe.',
+      'sucesso'
+    );
+  }
+
+  private _recrutarLia(): void {
+    const campanha = this._campanha;
+    if (!campanha) {
+      return;
+    }
+    if (campanha.temFlag('recrutou_lia')) {
+      this._view.avisar('Lia já caminha com você.', 'info');
+      return;
+    }
+    campanha.recrutarCompanheiro(
       'curandeiro',
       NOME_LIA,
       Math.max(2, campanha.nivelMedio),
@@ -739,13 +766,85 @@ export class JogoController {
     );
     campanha.adicionarItem('pocao_menor', 2);
     campanha.adicionarItem('erva_curativa', 2);
+    this._definirFlag('recrutou_lia');
     this._som('levelup');
-    this._view.avisar(
-      lia
-        ? 'Lia entrou no grupo. O juramento agora tem duas vozes.'
-        : 'Lia já caminha com você.',
-      'sucesso'
-    );
+    this._view.avisar('Lia entrou no grupo. Os guardas liberaram a floresta e o castelo.', 'sucesso');
+  }
+
+  private _temLia(): boolean {
+    return this._campanha?.temFlag('recrutou_lia') ?? false;
+  }
+
+  private _pegarChaveBiblioteca(): void {
+    const campanha = this._campanha;
+    if (!campanha) {
+      return;
+    }
+    if (campanha.temFlag('chave_biblioteca')) {
+      this._view.avisar('A Chave da Biblioteca já está com você.', 'info');
+      return;
+    }
+    if (!campanha.inventario.tem('nota_cavaleiro')) {
+      this._view.avisar('O bibliotecário exige a nota do Cavaleiro do Abismo.', 'erro');
+      return;
+    }
+    campanha.adicionarItem('chave_biblioteca');
+    this._definirFlag('chave_biblioteca');
+    this._som('item');
+    this._view.avisar('Chave da Biblioteca obtida. Ela abre o portão do Castelo Antigo.', 'sucesso');
+  }
+
+  private _apagarFogo(): void {
+    const campanha = this._campanha;
+    if (!campanha) {
+      return;
+    }
+    if (campanha.temFlag('fogo_apagado')) {
+      return;
+    }
+    if (!campanha.inventario.tem('lagrima_cristal')) {
+      this._view.avisar('Só a Lágrima de Cristal de A Lamentadora pode apagar este fogo.', 'erro');
+      return;
+    }
+    this._definirFlag('fogo_apagado');
+    this._som('magia');
+    this._view.avisar('A lágrima toca o incêndio. O fogo se apaga e a fortaleza se abre.', 'sucesso');
+  }
+
+  private _abrirCasteloAntigo(): void {
+    const campanha = this._campanha;
+    if (!campanha) {
+      return;
+    }
+    if (campanha.temFlag('portao_ruinas_aberto')) {
+      return;
+    }
+    if (!campanha.inventario.tem('chave_biblioteca')) {
+      this._view.avisar('O portão do Castelo Antigo exige a Chave da Biblioteca do rei.', 'erro');
+      return;
+    }
+    this._definirFlag('portao_ruinas_aberto');
+    this._som('confirmar');
+    this._view.avisar('A chave gira. O portão de ferro do Castelo Antigo se abre.', 'sucesso');
+  }
+
+  private _iniciarChefeFinal(): void {
+    const campanha = this._campanha;
+    if (!campanha || campanha.temFlag('jogo_concluido')) {
+      return;
+    }
+    this._definirFlag('rei_revelado');
+    this._iniciarEncontro(obterEncontro('chefe_rei'), 'rei_corrompido');
+  }
+
+  private _definirFlag(flag: string): void {
+    const campanha = this._campanha;
+    if (!campanha) {
+      return;
+    }
+    campanha.definirFlag(flag);
+    this._verificarProgresso();
+    this._atualizarHud();
   }
 
   private _recrutar(classe: ClasseId, nome: string, flag: string): void {
@@ -763,7 +862,7 @@ export class JogoController {
       Math.max(1, campanha.nivelMedio),
       flag
     );
-    campanha.definirFlag(flag);
+    this._definirFlag(flag);
     this._som('levelup');
     this._view.avisar(
       personagem ? `${nome} entrou no grupo.` : `${nome} aguarda na reserva.`,
@@ -827,7 +926,9 @@ export class JogoController {
       nomeLocal: encontro.nomeLocal
     });
 
-    this._audio.tocarMusica(encontro.musica ?? (encontro.chefeId ? 'chefe' : 'batalha'));
+    this._audio.tocarMusica(
+      encontro.musica ?? musicaDeBatalha(this._temaBatalha, Boolean(encontro.chefeId))
+    );
     this._view.mostrarBatalha(this._estadoBatalhaView());
   }
 
@@ -902,6 +1003,7 @@ export class JogoController {
       vivo: jogador.estaVivo(),
       invocacao: jogador.ehInvocacao,
       chefe: jogador.ehChefe,
+      ...(jogador instanceof Inimigo ? { forma: jogador.forma } : {}),
       ...(jogador instanceof Chefe ? { fase: jogador.fase } : {}),
       efeitos: jogador.efeitos.map((efeito) => ({
         nome: efeito.nome,
@@ -913,7 +1015,11 @@ export class JogoController {
 
   private _nomeAcaoDeclarada(batalha: Batalha, declaracao: AcaoDeclarada): string {
     if (declaracao.tipo === 'defender') {
-      return 'Defender';
+      const protegido =
+        declaracao.protegeId !== undefined
+          ? batalha.aliados.find((aliado) => aliado.id === declaracao.protegeId)
+          : undefined;
+      return protegido ? `Proteger ${protegido.nome}` : 'Defender';
     }
     if (declaracao.tipo === 'ataque') {
       return 'Atacar';
@@ -943,7 +1049,8 @@ export class JogoController {
           const ator = batalha.atorAtual;
           if (ator) {
             batalha.declararAtaque(ator.id, comando.alvoId);
-            this._som('confirmar');
+            // Arqueiros disparam flechas: o som é o do arco, não o genérico.
+            this._som(ator.classeId === 'arqueiro' ? 'ataque_arco' : 'confirmar');
           }
           break;
         }
@@ -951,7 +1058,9 @@ export class JogoController {
           const ator = batalha.atorAtual;
           if (ator) {
             batalha.declararHabilidade(ator.id, comando.habilidadeId, comando.alvoId);
-            this._som('magia');
+            // As habilidades do arqueiro (Flecha Certeira, Tiro Duplo, Chuva de
+            // Flechas) tocavam o som de magia; agora usam o som do arco.
+            this._som(ator.classeId === 'arqueiro' ? 'ataque_arco' : 'magia');
           }
           break;
         }
@@ -966,7 +1075,7 @@ export class JogoController {
         case 'defender': {
           const ator = batalha.atorAtual;
           if (ator) {
-            batalha.declararDefesa(ator.id);
+            batalha.declararDefesa(ator.id, comando.protegeId);
             this._som('confirmar');
           }
           break;
@@ -1023,6 +1132,7 @@ export class JogoController {
     campanha.registrarBatalha(resultado.vitoria);
 
     const niveis: string[] = [];
+    const itensHistoria: RecompensaView['itens'] = [];
     let xp = 0;
     let ouro = 0;
 
@@ -1041,6 +1151,14 @@ export class JogoController {
       campanha.adicionarOuro(ouro);
       for (const item of resultado.itensGanhos) {
         campanha.adicionarItem(item.itemId, item.quantidade);
+      }
+      for (const itemId of encontro.itensVitoria ?? []) {
+        if (!campanha.inventario.tem(itemId)) {
+          campanha.adicionarItem(itemId);
+          campanha.definirFlag(itemId);
+          const definicao = obterItem(itemId);
+          itensHistoria.push({ nome: definicao.nome, quantidade: 1, icone: definicao.icone });
+        }
       }
 
       if (encontro.flagVitoria) {
@@ -1069,14 +1187,17 @@ export class JogoController {
     this._recompensa = {
       xp,
       ouro,
-      itens: resultado.itensGanhos.map((item) => {
-        const definicao = obterItem(item.itemId);
-        return {
-          nome: definicao.nome,
-          quantidade: item.quantidade,
-          icone: definicao.icone
-        };
-      }),
+      itens: [
+        ...resultado.itensGanhos.map((item) => {
+          const definicao = obterItem(item.itemId);
+          return {
+            nome: definicao.nome,
+            quantidade: item.quantidade,
+            icone: definicao.icone
+          };
+        }),
+        ...itensHistoria
+      ],
       niveis
     };
   }
@@ -1096,6 +1217,16 @@ export class JogoController {
 
     if (derrota) {
       this._mostrarGameOver();
+      return;
+    }
+
+    if (this._campanha) {
+      this._campanha.limparCondicoes();
+      this._campanha.reviverAposBatalha();
+    }
+
+    if (resultado?.vitoria && this._campanha?.temFlag('jogo_concluido')) {
+      this._mostrarFinal();
       return;
     }
 
@@ -1177,6 +1308,18 @@ export class JogoController {
       equipavel: entrada.item.equipamento !== undefined
     }));
 
+    const chaves = campanha.listarChaves().map<ItemInventarioView>((entrada) => ({
+      id: entrada.item.id,
+      nome: entrada.item.nome,
+      descricao: entrada.item.descricao,
+      icone: entrada.item.icone,
+      tipo: entrada.item.tipo,
+      preco: entrada.item.preco,
+      quantidade: entrada.quantidade,
+      raridade: entrada.item.raridade,
+      equipavel: false
+    }));
+
     const missoes = MISSOES.map<MissaoView>((missao) => ({
       titulo: missao.titulo,
       descricao: missao.descricao,
@@ -1190,10 +1333,12 @@ export class JogoController {
       aba: this._menuAba,
       ouro: campanha.ouro,
       tempoJogo: campanha.tempoJogo,
-      local: this._mundo?.mapaAtual.nome ?? 'Heindar',
+      local: this._mundo?.mapaAtual.nome ?? 'Brumafria',
+      tema: this._mundo?.mapaAtual.tema ?? 'vila',
       party: campanha.party.map(ficha),
       reserva: campanha.reserva.map(ficha),
       inventario,
+      chaves,
       missoes,
       mutado: this._audio.mutado
     };
@@ -1489,10 +1634,32 @@ export class JogoController {
     if (FLAGS_GUARDIOES.every((flag) => campanha.temFlag(flag))) {
       campanha.definirFlag('guardioes_derrotados');
     }
-    if (campanha.temFlag('rei_revelado')) {
-      campanha.definirFlag('santuario_aberto');
+    if (campanha.temFlag('lido_tablete_1') && campanha.temFlag('lido_tablete_2')) {
+      campanha.definirFlag('tabletes_lidos');
+    }
+    if (ITENS_GUARDIOES.every((itemId) => campanha.inventario.tem(itemId))) {
+      campanha.definirFlag('fragmentos_completos');
     }
     this._mundo?.sincronizar(campanha);
+  }
+
+  private _registrarLeitura(titulo: string, entidadeId: string): void {
+    const campanha = this._campanha;
+    if (!campanha) {
+      return;
+    }
+    if (entidadeId === 'tablete_1' || entidadeId === 'tablete_2') {
+      campanha.definirFlag(`lido_${entidadeId}`);
+      this._verificarProgresso();
+      if (campanha.temFlag('tabletes_lidos')) {
+        this._view.avisar(
+          'Os tabletes revelam a traição do rei. Volte ao trono de Brumafria.',
+          'info'
+        );
+      }
+    } else if (titulo.trim().length > 0) {
+      this._view.avisar('A memória foi registrada no diário.', 'info');
+    }
   }
 
   private _estatisticas(): EstatisticasView {
@@ -1528,29 +1695,22 @@ export class JogoController {
   }
 
   private _renascer(): void {
-    const campanha = this._campanha;
-    const mundo = this._mundo;
-    if (!campanha || !mundo) {
+    const metas = this._armazenamento
+      .listar()
+      .filter((meta) => meta.existe)
+      .sort((a, b) => (b.salvoEm ?? 0) - (a.salvoEm ?? 0));
+    const ultima = metas[0];
+    if (!ultima) {
       this._mostrarTitulo();
       return;
     }
-    const inicio = mundo.mapa('mundo').ponto('inicio');
-    campanha.mapaAtual = 'mundo';
-    campanha.posicaoX = inicio.x * 32 + 16;
-    campanha.posicaoY = inicio.y * 32 + 28;
-    for (const heroi of campanha.todos) {
-      if (!heroi.estaVivo()) {
-        heroi.reviver(0.6);
-      } else {
-        heroi.recuperarVida(heroi.pvMaximo);
-        heroi.recuperarMana(heroi.manaMaximo);
-      }
-    }
-    mundo.mudarMapa('mundo');
-    mundo.sincronizar(campanha);
+
     this._view.fecharSobreposicao();
-    this._mostrarMundo();
-    this._view.avisar('O cristal de Brumafria devolve o grupo ao começo.', 'info');
+    this._carregarSlot(ultima.slot);
+    this._view.avisar(
+      'A última memória foi restaurada. Os itens usados desde o cristal voltaram.',
+      'info'
+    );
   }
 
   private _mostrarFinal(): void {
@@ -1562,7 +1722,7 @@ export class JogoController {
     this._batalha = null;
     this._view.fecharSobreposicao();
     this._view.mostrarFinal(this._estatisticas());
-    this._audio.tocarMusica('final');
+    this._audio.tocarMusica('area_brumafria');
     this._som('vitoria');
   }
 

@@ -15,7 +15,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Uma erva amarga de Brumafria. Restaura 20 de PV.',
     tipo: 'consumivel',
     preco: 8,
-    icone: '🌿',
+    icone: '@i:15,11',
     empilhavel: true,
     raridade: 'comum',
     efeito: { cura: 20, alvoDano: 'aliado' }
@@ -26,7 +26,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Pão escuro e denso. Restaura 35 de PV.',
     tipo: 'consumivel',
     preco: 14,
-    icone: '🍞',
+    icone: '@i:13,14',
     empilhavel: true,
     raridade: 'comum',
     efeito: { cura: 35 }
@@ -37,7 +37,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Restaura 70 de PV de um aliado.',
     tipo: 'consumivel',
     preco: 28,
-    icone: '🧪',
+    icone: '@i:4,9',
     empilhavel: true,
     raridade: 'comum',
     efeito: { cura: 70 }
@@ -48,7 +48,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Restaura 190 de PV de um aliado.',
     tipo: 'consumivel',
     preco: 85,
-    icone: '⚗️',
+    icone: '@i:8,9',
     empilhavel: true,
     raridade: 'incomum',
     efeito: { cura: 190 }
@@ -59,7 +59,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Restaura 45 de mana de um aliado.',
     tipo: 'consumivel',
     preco: 65,
-    icone: '🔷',
+    icone: '@i:5,9',
     empilhavel: true,
     raridade: 'incomum',
     efeito: { mana: 45 }
@@ -70,7 +70,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Remove veneno, queimadura e sangramento de um aliado.',
     tipo: 'consumivel',
     preco: 24,
-    icone: '💧',
+    icone: '@i:2,9',
     empilhavel: true,
     raridade: 'comum',
     efeito: { limparNegativos: true }
@@ -81,7 +81,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Revive um aliado caído com 50% dos PV.',
     tipo: 'consumivel',
     preco: 130,
-    icone: '🕯️',
+    icone: '@i:9,9',
     empilhavel: true,
     raridade: 'raro',
     efeito: { reviver: 0.5 }
@@ -92,7 +92,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Restaura todos os PV e toda a mana de um aliado.',
     tipo: 'consumivel',
     preco: 320,
-    icone: '🏺',
+    icone: '@i:11,9',
     empilhavel: true,
     raridade: 'lendario',
     efeito: { percentualCura: 1, mana: 999 }
@@ -103,7 +103,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Causa 70 de dano a todos os inimigos.',
     tipo: 'consumivel',
     preco: 52,
-    icone: '💣',
+    icone: '@i:12,10',
     empilhavel: true,
     raridade: 'incomum',
     efeito: { dano: 70, alvoDano: 'todosInimigos' }
@@ -114,7 +114,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Aumenta o ataque de um aliado por 3 turnos.',
     tipo: 'consumivel',
     preco: 48,
-    icone: '🫙',
+    icone: '@i:12,9',
     empilhavel: true,
     raridade: 'incomum',
     efeito: { aplicar: { id: 'ataque_up', duracao: 3, potencia: 0.3 } }
@@ -125,7 +125,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Reduz a velocidade de todos os inimigos por 2 turnos.',
     tipo: 'consumivel',
     preco: 44,
-    icone: '✨',
+    icone: '@i:12,20',
     empilhavel: true,
     raridade: 'comum',
     efeito: {
@@ -141,7 +141,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Uma lâmina simples, mas honesta. +6 de poder.',
     tipo: 'arma',
     preco: 0,
-    icone: '🗡️',
+    icone: '@i:0,5',
     empilhavel: false,
     raridade: 'comum',
     equipamento: { slot: 'arma', poder: 6, bonus: { ataque: 2 } }
@@ -152,7 +152,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Leve e equilibrada. +10 de poder e +4 de ataque.',
     tipo: 'arma',
     preco: 95,
-    icone: '⚔️',
+    icone: '@i:4,5',
     empilhavel: false,
     raridade: 'comum',
     equipamento: { slot: 'arma', poder: 10, bonus: { ataque: 4 } }
@@ -163,7 +163,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Forjada para ferir criaturas corrompidas. +19 de poder.',
     tipo: 'arma',
     preco: 290,
-    icone: '⚔️',
+    icone: '@i:1,5',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: { slot: 'arma', poder: 19, bonus: { ataque: 6 } }
@@ -174,7 +174,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Pesado como o tronco de um século. +27 de poder.',
     tipo: 'arma',
     preco: 640,
-    icone: '🪓',
+    icone: '@i:11,5',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -189,7 +189,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Canaliza a mana das raízes antigas. +9 de poder e +15 de mana.',
     tipo: 'arma',
     preco: 120,
-    icone: '🪄',
+    icone: '@i:7,6',
     empilhavel: false,
     raridade: 'comum',
     equipamento: {
@@ -204,7 +204,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Um cristal que pulsa com luz fria. +17 de poder.',
     tipo: 'arma',
     preco: 430,
-    icone: '🔮',
+    icone: '@i:8,6',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -219,7 +219,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Alcance e precisão. +12 de poder e +2 de velocidade.',
     tipo: 'arma',
     preco: 185,
-    icone: '🏹',
+    icone: '@i:4,6',
     empilhavel: false,
     raridade: 'comum',
     equipamento: {
@@ -234,7 +234,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Duas lâminas rápidas. +11 de poder e +4 de velocidade.',
     tipo: 'arma',
     preco: 250,
-    icone: '🗡️',
+    icone: '@i:6,5',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: {
@@ -249,7 +249,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Corta a luz e a esperança. +23 de poder.',
     tipo: 'arma',
     preco: 540,
-    icone: '🌑',
+    icone: '@i:7,5',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -264,7 +264,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Sussurra nomes esquecidos. +20 de poder e +20 de mana.',
     tipo: 'arma',
     preco: 500,
-    icone: '🦴',
+    icone: '@i:10,6',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -279,7 +279,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'O peso de uma montanha. +31 de poder e +10 de ataque.',
     tipo: 'arma',
     preco: 820,
-    icone: '🔨',
+    icone: '@i:4,10',
     empilhavel: false,
     raridade: 'lendario',
     equipamento: {
@@ -296,7 +296,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Tecido grosso e remendado. +3 de defesa.',
     tipo: 'armadura',
     preco: 0,
-    icone: '🧥',
+    icone: '@i:9,7',
     empilhavel: false,
     raridade: 'comum',
     equipamento: { slot: 'armadura', bonus: { defesa: 3 } }
@@ -307,7 +307,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Proteção de viajante. +6 de defesa e +20 de PV.',
     tipo: 'armadura',
     preco: 125,
-    icone: '🛡️',
+    icone: '@i:6,7',
     empilhavel: false,
     raridade: 'comum',
     equipamento: { slot: 'armadura', bonus: { defesa: 6, pvMaximo: 20 } }
@@ -318,7 +318,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Anéis de ferro entrelaçados. +10 de defesa e +40 de PV.',
     tipo: 'armadura',
     preco: 310,
-    icone: '🛡️',
+    icone: '@i:4,7',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: { slot: 'armadura', bonus: { defesa: 10, pvMaximo: 40 } }
@@ -329,7 +329,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Placas antigas que ainda protegem o bosque. +15 de defesa.',
     tipo: 'armadura',
     preco: 620,
-    icone: '🛡️',
+    icone: '@i:7,7',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -343,7 +343,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Tecido estelar. +5 de defesa e +30 de mana.',
     tipo: 'armadura',
     preco: 230,
-    icone: '🧙',
+    icone: '@i:8,7',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: { slot: 'armadura', bonus: { defesa: 5, manaMaximo: 30 } }
@@ -354,7 +354,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'O juramento dos antigos paladinos. +14 de defesa.',
     tipo: 'armadura',
     preco: 720,
-    icone: '🛡️',
+    icone: '@i:2,6',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -368,7 +368,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Quase não faz sombra. +8 de defesa e +3 de velocidade.',
     tipo: 'armadura',
     preco: 530,
-    icone: '🥷',
+    icone: '@i:14,7',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -384,7 +384,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Uma pedra que parece sorrir. +7 de sorte.',
     tipo: 'acessorio',
     preco: 180,
-    icone: '💍',
+    icone: '@i:4,8',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: { slot: 'acessorio', bonus: { sorte: 7 } }
@@ -395,7 +395,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Passos que mal tocam o chão. +5 de velocidade.',
     tipo: 'acessorio',
     preco: 160,
-    icone: '👢',
+    icone: '@i:2,8',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: { slot: 'acessorio', bonus: { velocidade: 5 } }
@@ -406,7 +406,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Um fragmento de cristal azul. +30 de mana.',
     tipo: 'acessorio',
     preco: 150,
-    icone: '🔹',
+    icone: '@i:6,8',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: { slot: 'acessorio', bonus: { manaMaximo: 30 } }
@@ -417,7 +417,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Protege o coração do portador. +55 de PV.',
     tipo: 'acessorio',
     preco: 210,
-    icone: '❤️',
+    icone: '@i:7,8',
     empilhavel: false,
     raridade: 'incomum',
     equipamento: { slot: 'acessorio', bonus: { pvMaximo: 55 } }
@@ -428,7 +428,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Vê o ponto fraco de cada criatura. +9 de sorte.',
     tipo: 'acessorio',
     preco: 360,
-    icone: '👁️',
+    icone: '@i:8,8',
     empilhavel: false,
     raridade: 'raro',
     equipamento: {
@@ -443,7 +443,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Ainda bate, mesmo depois de tanto tempo. +80 de PV.',
     tipo: 'acessorio',
     preco: 820,
-    icone: '💚',
+    icone: '@i:15,12',
     empilhavel: false,
     raridade: 'lendario',
     equipamento: {
@@ -457,7 +457,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'O selo dos reis de Heindar. +3 em todos os atributos.',
     tipo: 'acessorio',
     preco: 950,
-    icone: '👑',
+    icone: '@i:5,8',
     empilhavel: false,
     raridade: 'lendario',
     equipamento: {
@@ -480,7 +480,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Material de caça. Pode ser vendido em Brumafria.',
     tipo: 'material',
     preco: 18,
-    icone: '🦷',
+    icone: '@i:9,17',
     empilhavel: true,
     raridade: 'comum'
   },
@@ -490,7 +490,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Uma substância pegajosa que parece se mover.',
     tipo: 'material',
     preco: 26,
-    icone: '🫧',
+    icone: '@i:5,18',
     empilhavel: true,
     raridade: 'comum'
   },
@@ -500,7 +500,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Escama fria, coberta de limo.',
     tipo: 'material',
     preco: 34,
-    icone: '🐍',
+    icone: '@i:3,16',
     empilhavel: true,
     raridade: 'incomum'
   },
@@ -510,7 +510,7 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Metal que sussurra quando é tocado.',
     tipo: 'material',
     preco: 55,
-    icone: '⛓️',
+    icone: '@i:2,11',
     empilhavel: true,
     raridade: 'raro'
   },
@@ -520,18 +520,90 @@ const ITENS: DefinicaoItem[] = [
     descricao: 'Restos de alguém que tentou deter o Abismo.',
     tipo: 'material',
     preco: 75,
-    icone: '🦴',
+    icone: '@i:0,0',
     empilhavel: true,
     raridade: 'raro'
   },
   {
     id: 'fragmento_selo',
     nome: 'Fragmento do Selo',
-    descricao: 'Um pedaço do primeiro juramento. Vibra perto do santuário.',
+    descricao: 'Um pedaço do primeiro juramento. Vibra perto do castelo antigo.',
     tipo: 'material',
     preco: 120,
-    icone: '🔱',
+    icone: '@i:4,17',
     empilhavel: true,
+    raridade: 'lendario'
+  },
+
+  // ----------------------------- ITENS-CHAVE -----------------------------
+  {
+    id: 'machado_lenhador',
+    nome: 'Machado do Lenhador Oco',
+    descricao: 'A lâmina que guardava a floresta. Derruba a árvore caída que sela o Pântano dos Lamentos.',
+    tipo: 'chave',
+    preco: 0,
+    icone: '@i:1,10',
+    empilhavel: false,
+    raridade: 'lendario'
+  },
+  {
+    id: 'lagrima_cristal',
+    nome: 'Lágrima de Cristal',
+    descricao: 'A última lágrima de A Lamentadora. Apaga o incêndio eterno na entrada da Fortaleza do Abismo.',
+    tipo: 'chave',
+    preco: 0,
+    icone: '@i:14,12',
+    empilhavel: false,
+    raridade: 'lendario'
+  },
+  {
+    id: 'nota_cavaleiro',
+    nome: 'Nota do Cavaleiro do Abismo',
+    descricao: '“A chave que abre o Castelo Antigo dorme na biblioteca do rei. O muro é alto, mas a palavra é mais.”',
+    tipo: 'chave',
+    preco: 0,
+    icone: '@i:11,13',
+    empilhavel: false,
+    raridade: 'raro'
+  },
+  {
+    id: 'chave_biblioteca',
+    nome: 'Chave da Biblioteca',
+    descricao: 'Uma chave de ferro frio, guardada entre livros que ninguém lê. Abre o portão do Castelo Antigo.',
+    tipo: 'chave',
+    preco: 0,
+    icone: '@i:10,11',
+    empilhavel: false,
+    raridade: 'lendario'
+  },
+  {
+    id: 'fragmento_floresta',
+    nome: 'Fragmento do Juramento — Floresta',
+    descricao: 'A primeira das três partes confiadas aos guardiões. Pulso verde, cheiro de chuva.',
+    tipo: 'chave',
+    preco: 0,
+    icone: '@i:2,18',
+    empilhavel: false,
+    raridade: 'lendario'
+  },
+  {
+    id: 'fragmento_pantano',
+    nome: 'Fragmento do Juramento — Pântano',
+    descricao: 'A segunda parte do selo. Fria como água funda, pesada como um nome esquecido.',
+    tipo: 'chave',
+    preco: 0,
+    icone: '@i:1,18',
+    empilhavel: false,
+    raridade: 'lendario'
+  },
+  {
+    id: 'fragmento_fortaleza',
+    nome: 'Fragmento do Juramento — Fortaleza',
+    descricao: 'A terceira parte do selo. Ainda vibra com o ferro do Cavaleiro do Abismo.',
+    tipo: 'chave',
+    preco: 0,
+    icone: '@i:0,18',
+    empilhavel: false,
     raridade: 'lendario'
   }
 ];

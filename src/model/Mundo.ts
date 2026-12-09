@@ -18,7 +18,7 @@ export class Mundo {
   private _entidades = new Map<string, EntidadeMundo[]>();
   private _mapaAtualId: string;
 
-  constructor(mapaInicial = 'mundo') {
+  constructor(mapaInicial = 'brumafria') {
     for (const [id, definicao] of Object.entries(MAPAS)) {
       this._mapas.set(id, new Mapa(definicao));
       this._entidades.set(
@@ -26,7 +26,7 @@ export class Mundo {
         obterSpawns(id).map((spawn) => criarEntidade(spawn))
       );
     }
-    this._mapaAtualId = this._mapas.has(mapaInicial) ? mapaInicial : 'mundo';
+    this._mapaAtualId = this._mapas.has(mapaInicial) ? mapaInicial : 'brumafria';
   }
 
   get mapaAtualId(): string {
@@ -38,7 +38,7 @@ export class Mundo {
   }
 
   mapa(id: string): Mapa {
-    return this._mapas.get(id) ?? this.mapa('mundo');
+    return this._mapas.get(id) ?? this.mapa('brumafria');
   }
 
   get entidadesDoMapaAtual(): EntidadeMundo[] {

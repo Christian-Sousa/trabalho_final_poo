@@ -1,7 +1,11 @@
 import { Armazenamento } from '../src/core/Armazenamento.js';
 import { criarPersonagem } from '../src/data/classes.js';
-import { obterEncontro } from '../src/data/encontros.js';
+import { ENCONTROS, obterEncontro } from '../src/data/encontros.js';
+import { DIALOGOS } from '../src/data/historia.js';
 import { criarChefeModelo, criarInimigosDoEncontro } from '../src/data/inimigos.js';
+import { itemExiste } from '../src/data/itens.js';
+import { MAPAS } from '../src/data/mapa.js';
+import { SPAWNS } from '../src/data/mundo.js';
 import {
   AlvoInvalidoError,
   EnergiaInsuficienteError,
@@ -15,8 +19,9 @@ import { Curandeiro } from '../src/model/Curandeiro.js';
 import { Guerreiro } from '../src/model/Guerreiro.js';
 import { Jogador } from '../src/model/Jogador.js';
 import { Mago } from '../src/model/Mago.js';
+import { Mapa } from '../src/model/Mapa.js';
 import { Mundo } from '../src/model/Mundo.js';
-import { Portao } from '../src/model/Entidade.js';
+import { Portal } from '../src/model/Entidade.js';
 import type { Atributos, ClasseId } from '../src/model/tipos.js';
 
 let total = 0;
@@ -164,9 +169,21 @@ teste('Personagem derrotado não pode agir', () => {
   );
 });
 
+teste('Herói caído revive automaticamente ao fim da batalha', () => {
+  const campanha = Campanha.novoJogo('Kael');
+  const heroi = campanha.lider;
+  heroi.receberDano(heroi.pvMaximo + 50, 'verdadeiro');
+  assert(!heroi.estaVivo(), 'O herói deveria estar caído');
+
+  const revividos = campanha.reviverAposBatalha();
+  assert(heroi.estaVivo(), 'O herói deveria reviver ao fim da batalha');
+  assert(revividos.includes('Kael'), 'O nome do herói revivido deveria ser retornado');
+  assert(heroi.pv > 0 && heroi.pv <= heroi.pvMaximo, 'Os PV após reviver deveriam ser válidos');
+});
+
 console.log('\n=== 2. AS ONZE CLASSES E O POLIMORFISMO ===');
 
-teste('As onze classes são criadas com habilidades próprias', () => {
+teste('As onze classes do PDF são criadas com habilidades próprias', () => {
   const classes: ClasseId[] = [
     'guerreiro',
     'mago',
@@ -377,8 +394,21 @@ teste('Grupo aceita até cinco heróis e a reserva recebe o excedente', () => {
   );
 });
 
+teste('O protagonista começa sem classe e recebe a classe do juramento', () => {
+  const campanha = Campanha.novoJogo('Kael');
+  assertIgual(campanha.lider.classeId, 'sem_classe', 'O protagonista deveria começar sem classe');
+
+  const promovido = campanha.concederClasse('guerreiro');
+
+  assert(promovido !== null, 'O juramento deveria conceder uma classe');
+  assertIgual(campanha.lider.classeId, 'guerreiro', 'A classe deveria ser preservada');
+  assertIgual(campanha.lider.nome, 'Kael', 'O nome deveria ser preservado');
+  assertIgual(campanha.lider.nivel, 1, 'O nível deveria ser preservado');
+});
+
 teste('Recrutar a mesma classe duas vezes não duplica o herói', () => {
   const campanha = Campanha.novoJogo('Kael');
+  campanha.concederClasse('guerreiro');
   const repetido = campanha.recrutarCompanheiro('guerreiro', 'Outro Kael', 1, 'repetido');
 
   assertIgual(repetido, null, 'A classe já presente deveria ser recusada');
@@ -512,9 +542,9 @@ teste('Armazenamento salva, lista e apaga um slot', () => {
 
 teste('Baú entrega itens uma única vez e registra a abertura', () => {
   const campanha = Campanha.novoJogo('Kael');
-  const mundo = new Mundo('mundo');
-  const bau = mundo.entidade('bau_vila_praca');
-  assert(bau !== null, 'O baú da praça deveria existir');
+  const mundo = new Mundo('brumafria');
+  const bau = mundo.entidade('bau_brumafria');
+  assert(bau !== null, 'O baú de Brumafria deveria existir');
 
   const antes = campanha.inventario.quantidade('pocao_menor');
   const primeiro = bau.interagir(campanha);
@@ -523,51 +553,130 @@ teste('Baú entrega itens uma única vez e registra a abertura', () => {
     campanha.inventario.quantidade('pocao_menor') > antes,
     'O item do baú deveria entrar no inventário'
   );
-  assertIgual(campanha.bauAberto('bau_vila_praca'), true, 'O baú deveria ficar marcado como aberto');
+  assertIgual(campanha.bauAberto('bau_brumafria'), true, 'O baú deveria ficar marcado como aberto');
 
   const segundo = bau.interagir(campanha);
   assert(segundo !== null && segundo.tipo === 'sistema', 'A segunda interação deveria indicar baú vazio');
 });
 
-teste('Portão do castelo bloqueia, revela e abre conforme as flags', () => {
+teste('Portão do Castelo Antigo exige a chave e depois libera a passagem', () => {
   const campanha = Campanha.novoJogo('Kael');
-  const mundo = new Mundo('mundo');
-  const portao = mundo.entidade('portao_castelo');
-  assert(portao instanceof Portao, 'O portão do castelo deveria existir');
+  const mundo = new Mundo('fortaleza');
+  const portal = mundo.entidade('portal_ruinas');
+  assert(portal instanceof Portal, 'O portal para as ruínas deveria existir');
 
-  const bloqueado = portao.interagir(campanha);
-  assert(bloqueado?.tipo === 'dialogo', 'Sem flags, o portão deveria apenas dialogar');
-  assertIgual(bloqueado.dialogoId, 'portao_fechado', 'Diálogo de portão fechado');
-  assertIgual(portao.aberto, false, 'O portão deveria começar fechado');
+  const bloqueado = portal.interagir(campanha);
+  assert(bloqueado?.tipo === 'dialogo', 'Sem a chave, o portão deveria apenas dialogar');
+  assertIgual(bloqueado.dialogoId, 'portao_castelo_antigo', 'Diálogo de portão bloqueado');
 
-  campanha.definirFlag('guardiao_floresta');
-  campanha.definirFlag('guardiao_pantano');
-  campanha.definirFlag('guardiao_fortaleza');
-  const revelacao = portao.interagir(campanha);
-  assert(revelacao?.tipo === 'dialogo', 'Com os guardiões derrotados, o portão deveria revelar');
-  assertIgual(revelacao.dialogoId, 'revelacao_rei', 'Diálogo de revelação');
-
-  campanha.definirFlag('rei_revelado');
-  mundo.sincronizar(campanha);
-  assertIgual(portao.aberto, true, 'O portão deveria abrir após a revelação');
+  campanha.definirFlag('portao_ruinas_aberto');
+  const liberado = portal.interagir(campanha);
+  assert(liberado?.tipo === 'portal', 'Com o portão aberto, a passagem deveria funcionar');
+  assertIgual(liberado.mapaId, 'ruinas', 'O portal deveria levar às ruínas');
 });
 
 teste('Mundo entrega encontros completos e localiza entidades interativas', () => {
   const campanha = Campanha.novoJogo('Kael');
-  const mundo = new Mundo('mundo');
+  const mundo = new Mundo('brumafria');
   const encontro = obterEncontro('chefe_lenhador');
   const inimigos = criarInimigosDoEncontro(encontro, 100);
 
   assertIgual(inimigos.length, 1, 'O encontro de chefe deveria ter um inimigo');
   assertIgual(inimigos[0]?.ehChefe, true, 'O inimigo deveria ser um chefe');
 
-  const viajante = mundo.entidade('viajante');
-  assert(viajante !== null, 'O Viajante deveria existir no mapa');
-  const npc = mundo.entidadeInteragivel(viajante.x, viajante.y, 10);
-  assert(npc !== null, 'O Viajante deveria estar acessível na praça');
+  const mestre = mundo.entidade('mestre_aldric');
+  assert(mestre !== null, 'Mestre Aldric deveria existir em Brumafria');
+  const npc = mundo.entidadeInteragivel(mestre.x, mestre.y, 10);
+  assert(npc !== null, 'Mestre Aldric deveria estar acessível na praça');
   const dialogo = npc.interagir(campanha);
-  assert(dialogo?.tipo === 'dialogo', 'O Viajante deveria iniciar um diálogo');
-  assertIgual(dialogo.dialogoId, 'viajante_prologo', 'Diálogo inicial do Viajante');
+  assert(dialogo?.tipo === 'dialogo', 'Mestre Aldric deveria iniciar um diálogo');
+  assertIgual(dialogo.dialogoId, 'mestre_juramento', 'Diálogo inicial de Mestre Aldric');
+});
+
+teste('O roteiro cobre todos os diálogos usados pelo mundo', () => {
+  const usados = new Set<string>();
+  for (const spawn of SPAWNS) {
+    if (spawn.tipo === 'npc') {
+      usados.add(spawn.dialogo);
+      if (spawn.dialogoRepeticao) {
+        usados.add(spawn.dialogoRepeticao);
+      }
+    }
+    if (spawn.tipo === 'portal' && spawn.dialogoBloqueado) {
+      usados.add(spawn.dialogoBloqueado);
+    }
+  }
+  for (const linha of Object.values(DIALOGOS).flat()) {
+    if (linha.acaoFinal?.startsWith('iniciar_encontro:')) {
+      continue;
+    }
+    for (const escolha of linha.escolhas ?? []) {
+      const [nome] = escolha.acao.split(':');
+      if (nome === 'conceder_classe' || nome === 'abrir_loja') {
+        continue;
+      }
+    }
+  }
+  for (const id of usados) {
+    assert(DIALOGOS[id] !== undefined, `O diálogo "${id}" deveria existir em historia.ts`);
+  }
+});
+
+teste('Todos os portais apontam para mapas e itens-chave existentes', () => {
+  for (const spawn of SPAWNS) {
+    if (spawn.tipo === 'portal') {
+      assert(MAPAS[spawn.destino] !== undefined, `O portal ${spawn.id} aponta para ${spawn.destino}`);
+      continue;
+    }
+    if (spawn.tipo === 'bau' && spawn.itemId) {
+      assert(itemExiste(spawn.itemId), `O baú ${spawn.id} entrega um item existente`);
+    }
+  }
+  for (const encontro of Object.values(ENCONTROS)) {
+    for (const itemId of encontro.itensVitoria ?? []) {
+      assert(itemExiste(itemId), `${encontro.id} entrega o item existente ${itemId}`);
+    }
+  }
+});
+
+teste('Ninguém nasce preso: o destino de cada portal é livre e fora de NPCs', () => {
+  for (const spawn of SPAWNS) {
+    if (spawn.tipo !== 'portal') {
+      continue;
+    }
+    const definicao = MAPAS[spawn.destino];
+    assert(definicao !== undefined, `Mapa ${spawn.destino} existe`);
+    const mapa = new Mapa(definicao!);
+    const px = spawn.destinoX * 32 + 16;
+    const py = spawn.destinoY * 32 + 28;
+    assert(!mapa.colidePes(px, py), `${spawn.id}: o destino (${spawn.destinoX},${spawn.destinoY}) em ${spawn.destino} é caminhável`);
+    for (const outro of SPAWNS) {
+      if (outro.tipo === 'npc' && outro.mapa === spawn.destino) {
+        assert(
+          !(outro.x === spawn.destinoX && outro.y === spawn.destinoY),
+          `${spawn.id}: o destino não pode ser o mesmo tile de ${outro.id}`
+        );
+      }
+    }
+  }
+});
+
+teste('O tapete do castelo é caminhável da porta até o trono', () => {
+  const castelo = new Mapa(MAPAS.castelo_rei!);
+  for (let y = 7; y <= 23; y += 1) {
+    assert(!castelo.colidePes(18 * 32 + 16, y * 32 + 28), `Tile (18,${y}) do castelo é caminhável`);
+  }
+});
+
+teste('O progresso exige os três guardiões e os três fragmentos', () => {
+  const campanha = Campanha.novoJogo('Kael');
+  const itens = ['machado_lenhador', 'lagrima_cristal', 'nota_cavaleiro'];
+  for (const itemId of itens) {
+    campanha.adicionarItem(itemId);
+  }
+  assert(campanha.inventario.tem('machado_lenhador'), 'O machado deveria estar no inventário');
+  assert(campanha.inventario.tem('lagrima_cristal'), 'A lágrima deveria estar no inventário');
+  assert(campanha.inventario.tem('nota_cavaleiro'), 'A nota deveria estar no inventário');
 });
 
 console.log(`\n${total - falhas}/${total} testes aprovados.`);

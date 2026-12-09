@@ -25,14 +25,14 @@ import {
 } from './RenderizadorMundo.js';
 import { obterImagem } from './AssetsVisuais.js';
 
-export type AbaMenu = 'grupo' | 'inventario' | 'equipamento' | 'missoes' | 'codice' | 'config';
+export type AbaMenu = 'grupo' | 'itens' | 'equipamentos' | 'chave' | 'opcoes';
 export type TipoTela = 'titulo' | 'mundo' | 'batalha' | 'final';
 
 export type ComandoBatalha =
   | { tipo: 'atacar'; alvoId: number }
   | { tipo: 'habilidade'; habilidadeId: string; alvoId?: number }
   | { tipo: 'item'; itemId: string; alvoId?: number }
-  | { tipo: 'defender' }
+  | { tipo: 'defender'; protegeId?: number }
   | { tipo: 'auto' }
   | { tipo: 'voltar' }
   | { tipo: 'fugir' }
@@ -87,6 +87,8 @@ export interface CombatenteView {
   vivo: boolean;
   invocacao: boolean;
   chefe: boolean;
+  /** Forma visual de batalha (inimigos). */
+  forma?: string;
   fase?: number;
   efeitos: Array<{ nome: string; icone: string; duracao: number }>;
 }
@@ -207,9 +209,11 @@ export interface EstadoMenuView {
   ouro: number;
   tempoJogo: number;
   local: string;
+  tema: TemaMapa;
   party: FichaView[];
   reserva: FichaView[];
   inventario: ItemInventarioView[];
+  chaves: ItemInventarioView[];
   missoes: MissaoView[];
   mutado: boolean;
 }
@@ -269,11 +273,12 @@ type Sopreposicao =
   | 'recrutamento'
   | 'slots'
   | 'ajuda'
+  | 'opcoes'
   | 'gameover'
   | null;
 
 interface PendenteBatalha {
-  tipo: 'ataque' | 'habilidade' | 'item';
+  tipo: 'ataque' | 'habilidade' | 'item' | 'defender';
   id: string;
   nome: string;
   alvo: 'inimigo' | 'aliado' | 'aliadoCaido';
@@ -297,6 +302,20 @@ const RETRATOS_ESPECIAIS: Record<string, { nome: string; cor: string; icone: str
   lich: { nome: 'Malachar', cor: '#5b4d78', icone: '☠' },
   viajante: { nome: 'Viajante Encourado', cor: '#806343', icone: '☖' }
 };
+
+/**
+ * Ícones de item vêm como `@i:coluna,linha` (grade 32×32 da folha em
+ * assets/ui/icones/itens). Qualquer outro valor (emoji/símbolo) passa direto.
+ */
+function ico(valor: string): string {
+  const m = /^@i:(\d+),(\d+)$/.exec(valor);
+  if (!m) {
+    return valor;
+  }
+  const x = Number(m[1]) * 32;
+  const y = Number(m[2]) * 32;
+  return `<span class="icone-folha" role="img" aria-hidden="true" style="background-position:-${x}px -${y}px"></span>`;
+}
 
 function escapar(texto: string): string {
   return texto
@@ -333,8 +352,7 @@ function dadosSalvamento(meta: MetaSalvamento): string {
     return 'Espaço vazio';
   }
   const partes = [
-    `Nv. ${meta.nivelMedio ?? 1}`,
-    formatarTempo(meta.tempoJogo ?? 0),
+    `Nv. ${meta.nivelProtagonista ?? 1}`,
     formatarData(meta.salvoEm ?? 0)
   ];
   return partes.join(' · ');
@@ -358,7 +376,9 @@ export class JogoView {
   private _slotsModo: 'salvar' | 'carregar' = 'carregar';
   private _slotsMetas: MetaSalvamento[] = [];
   private _batalhaPendente: PendenteBatalha | null = null;
+  private _batalhaMenu: 'raiz' | 'ataques' | 'itens' = 'raiz';
   private _menuPendente: PendenteMenu | null = null;
+  private _mutado = false;
   private _ultimoTempo = 0;
   private _andando = false;
   private _tempoTotal = 0;
@@ -387,6 +407,7 @@ export class JogoView {
     document.body.addEventListener('click', (evento) => this._tratarClique(evento));
     document.body.addEventListener('submit', (evento) => this._tratarEnvio(evento));
     document.addEventListener('pointerdown', () => this._callbacks.desbloquearAudio(), { passive: true });
+    document.addEventListener('keydown', () => this._callbacks.desbloquearAudio(), { passive: true });
   }
 
   get tela(): TipoTela {
@@ -417,54 +438,88 @@ export class JogoView {
 
     const temSave = metas.some((meta) => meta.existe);
     const ultimo = [...metas].filter((meta) => meta.existe).sort((a, b) => (b.salvoEm ?? 0) - (a.salvoEm ?? 0))[0];
+    this._mutado = mutado;
 
     this._raiz.className = 'app app-titulo';
     this._raiz.innerHTML = `
       <section class="tela-titulo">
-        <div class="ceu-title" aria-hidden="true">
+        <div class="titulo-cenario" aria-hidden="true">
           <span class="titulo-lua"></span>
-          <span class="titulo-raio r1"></span>
-          <span class="titulo-raio r2"></span>
-          <span class="titulo-raio r3"></span>
+          <span class="titulo-estrela e1"></span>
+          <span class="titulo-estrela e2"></span>
+          <span class="titulo-estrela e3"></span>
+          <span class="titulo-montanha m1"></span>
+          <span class="titulo-montanha m2"></span>
+          <span class="titulo-silhueta">
+            <span class="torre"></span><span class="torre t2"></span><span class="torre t3"></span>
+          </span>
+          <span class="titulo-bruma b1"></span>
+          <span class="titulo-bruma b2"></span>
+          <span class="titulo-heroi"></span>
         </div>
-        <div class="titulo-silhueta" aria-hidden="true">
-          <span class="torre"></span><span class="torre t2"></span><span class="torre t3"></span>
-          <span class="arco"></span>
-        </div>
-        <div class="titulo-conteudo">
-          <p class="sobretitulo">As Crônicas de Heindar</p>
-          <h1 class="titulo-jogo">O Juramento<br><span>Quebrado</span></h1>
-          <p class="titulo-frase">“Quando o último guardião cair, não haverá mais nada entre nós e aquilo que dorme sob a terra.”</p>
 
-          <form class="titulo-form" data-form="novo-jogo">
-            <label for="nome-heroi">Nome do aventureiro</label>
-            <div class="titulo-form-linha">
-              <input id="nome-heroi" name="nome" maxlength="18" value="Kael" autocomplete="off" spellcheck="false">
-              <button class="botao botao-principal" type="submit">Iniciar Jornada</button>
-            </div>
-          </form>
+        <div class="titulo-centro">
+          <h1 class="titulo-jogo">Juramento</h1>
 
-          <div class="titulo-menu">
+          <nav class="titulo-menu" aria-label="Menu principal">
+            <button class="botao botao-menu" data-cmd="novo-jogo" type="button">
+              <span class="menu-seta">▸</span> Novo jogo
+            </button>
             ${
               temSave
-                ? `<button class="botao botao-menu" data-cmd="continuar">Continuar${ultimo?.area ? ` <small>${escapar(ultimo.area)}</small>` : ''}</button>`
-                : `<button class="botao botao-menu" disabled>Continuar <small>sem registros</small></button>`
+                ? `<button class="botao botao-menu" data-cmd="continuar" type="button"><span class="menu-seta">▸</span> Continuar <small>${escapar(ultimo?.area ?? 'Brumafria')} · Nv. ${ultimo?.nivelProtagonista ?? 1}</small></button>`
+                : `<button class="botao botao-menu" type="button" disabled><span class="menu-seta">▸</span> Continuar <small>nenhuma memória</small></button>`
             }
-            <button class="botao botao-menu" data-cmd="abrir-slots-carregar">Carregar Jogo</button>
-            <button class="botao botao-menu" data-cmd="abrir-ajuda">Como Jogar</button>
-          </div>
-
-          <div class="titulo-rodape">
-            <span>${mutado ? '♪ Som desativado' : '♪ Som ativado'}</span>
-            <span>WASD para andar · E para interagir · Esc para o menu</span>
-          </div>
+            <button class="botao botao-menu" data-cmd="abrir-opcoes" type="button">
+              <span class="menu-seta">▸</span> Opções
+            </button>
+          </nav>
         </div>
       </section>
     `;
+  }
 
-    if (this._overlay === null) {
-      this._overlay = null;
-    }
+  private mostrarOpcoes(): void {
+    this._overlay = 'opcoes';
+    this._montarSobreposicao(`
+      <div class="painel painel-opcoes">
+        <div class="painel-cabecalho">
+          <div>
+            <span class="painel-sobretitulo">Juramento</span>
+            <h2>Opções</h2>
+          </div>
+          <button class="botao-fechar" data-cmd="fechar-opcoes" aria-label="Fechar">×</button>
+        </div>
+
+        <div class="opcoes-grade">
+          <section class="opcoes-bloco">
+            <h3>Som</h3>
+            <p>Trilha das áreas e efeitos de combate.</p>
+            <button class="botao" data-cmd="opcoes-som">${this._mutado ? '🔇 Ativar som' : '🔊 Desativar som'}</button>
+          </section>
+
+          <section class="opcoes-bloco opcoes-como-jogar">
+            <h3>Como jogar</h3>
+            <dl class="tabela-controles">
+              <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar pelo mapa</dd>
+              <dt><kbd>Shift</kbd></dt><dd>Correr</dd>
+              <dt><kbd>E</kbd></dt><dd>Conversar, examinar e entrar</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Abrir o diário e a party</dd>
+              <dt><kbd>Enter</kbd></dt><dd>Avançar diálogos e textos de combate</dd>
+            </dl>
+          </section>
+
+          <section class="opcoes-bloco">
+            <h3>Jornada</h3>
+            <p>Salve nos cristais de memória. Se o grupo cair, a última memória é restaurada com os itens perdidos de volta.</p>
+          </section>
+        </div>
+
+        <div class="painel-acoes-fim">
+          <button class="botao botao-principal" data-cmd="fechar-opcoes">Voltar</button>
+        </div>
+      </div>
+    `, 'sobreposicao-opcoes');
   }
 
   // ================================= MUNDO =================================
@@ -480,13 +535,11 @@ export class JogoView {
     this._raiz.className = 'app app-mundo';
     this._raiz.innerHTML = `
       <section class="tela-mundo">
-        <canvas id="canvas-mundo" class="canvas-mundo" width="${LARGURA_CENA}" height="${ALTURA_CENA}" aria-label="Mapa do reino de Heindar"></canvas>
+        <canvas id="canvas-mundo" class="canvas-mundo" width="${LARGURA_CENA}" height="${ALTURA_CENA}" aria-label="Mapa de Brumafria"></canvas>
 
         <div class="hud-topo">
-          <button class="botao-hud botao-menu-hud" data-cmd="abrir-menu" type="button">
+          <button class="botao-hud botao-menu-hud" data-cmd="abrir-menu" type="button" title="Abrir o diário (Esc)">
             <span class="menu-icone">☰</span>
-            <span>Menu</span>
-            <kbd>Esc</kbd>
           </button>
           <div class="hud-local">
             <span class="hud-regiao" id="hud-regiao">${escapar(estado.regiao)}</span>
@@ -494,24 +547,13 @@ export class JogoView {
           </div>
           <div class="hud-recursos">
             <span class="hud-ouro" id="hud-ouro">${formatarOuro(estado.ouro)}</span>
-            <span class="hud-tempo" id="hud-tempo">${formatarTempo(estado.tempoJogo)}</span>
+            <button class="botao-hud botao-party-hud" data-cmd="abrir-menu" type="button" title="Abrir a party">
+              <span>Grupo</span>
+            </button>
           </div>
         </div>
 
-        <div class="hud-grupo" id="hud-grupo"></div>
-
-        <div class="hud-objetivo">
-          <span class="hud-objetivo-rotulo">Juramento</span>
-          <span id="hud-objetivo">${escapar(estado.objetivo)}</span>
-        </div>
-
         <div class="hud-prompt" id="hud-prompt" hidden></div>
-
-        <div class="hud-dica">
-          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar</span>
-          <span><kbd>Shift</kbd> correr</span>
-          <span><kbd>E</kbd> interagir</span>
-        </div>
       </section>
     `;
 
@@ -547,49 +589,10 @@ export class JogoView {
     if (ouro) {
       ouro.textContent = formatarOuro(estado.ouro);
     }
-    const tempo = this._raiz.querySelector<HTMLElement>('#hud-tempo');
-    if (tempo) {
-      tempo.textContent = formatarTempo(estado.tempoJogo);
-    }
-    const objetivo = this._raiz.querySelector<HTMLElement>('#hud-objetivo');
-    if (objetivo) {
-      objetivo.textContent = estado.objetivo;
-    }
     const prompt = this._raiz.querySelector<HTMLElement>('#hud-prompt');
     if (prompt) {
       prompt.hidden = !estado.prompt;
       prompt.textContent = estado.prompt ?? '';
-    }
-
-    const grupo = this._raiz.querySelector<HTMLElement>('#hud-grupo');
-    if (grupo) {
-      const assinatura = estado.party.map((heroi) => `${heroi.id}:${heroi.nivel}`).join('|');
-      if (grupo.dataset.assinatura !== assinatura) {
-        grupo.dataset.assinatura = assinatura;
-        grupo.innerHTML = estado.party
-          .map((heroi) => {
-            const info = infoClasse(heroi.classeId);
-            return `
-              <article class="hud-heroi ${heroi.vivo ? '' : 'caido'}" style="--cor-classe:${info.cor}">
-                <span class="hud-heroi-icone">${info.icone}</span>
-                <span class="hud-heroi-dados">
-                  <strong>${escapar(nomeCurto(heroi.nome, 13))}</strong>
-                  <small>Nv. ${heroi.nivel} · ${info.nome}</small>
-                  ${barra(heroi.pv, heroi.pvMaximo, 'barra-pv')}
-                </span>
-              </article>
-            `;
-          })
-          .join('');
-      }
-
-      for (const heroi of estado.party) {
-        const preenchida = grupo.querySelector<HTMLElement>(`#pv-hud-${heroi.id} .barra-preenchida`);
-        if (preenchida) {
-          const percentual = heroi.pvMaximo <= 0 ? 0 : (heroi.pv / heroi.pvMaximo) * 100;
-          preenchida.style.width = `${Math.max(0, Math.min(100, percentual)).toFixed(1)}%`;
-        }
-      }
     }
 
     if (this._renderizador) {
@@ -606,7 +609,7 @@ export class JogoView {
   mostrarDialogo(
     orador: string | undefined,
     texto: string,
-    retrato: ClasseId | 'npc' | 'rei' | 'lich' | 'viajante' | undefined,
+    retrato: string | undefined,
     escolhas: Array<{ texto: string }> | undefined,
     indice: number,
     total: number
@@ -623,7 +626,7 @@ export class JogoView {
               `<button class="botao botao-escolha" data-cmd="dialogo-escolha:${i}">${escapar(escolha.texto)}</button>`
           )
           .join('')
-      : `<button class="botao botao-continuar" data-cmd="dialogo-avancar">Continuar <span>▸</span></button>`;
+      : `<span class="dialogo-avancar-dica" aria-hidden="true">Enter <b>▸</b></span>`;
 
     this._montarSobreposicao(`
       <div class="dialogo-caixa ${temEscolhas ? 'com-escolhas' : ''}">
@@ -631,7 +634,7 @@ export class JogoView {
           ${
             retratoInfo.url
               ? `<span class="dialogo-retrato-imagem" style="background-image:url('${retratoInfo.url}')"></span>`
-              : `<span class="dialogo-retrato-simbolo">${retratoInfo.icone}</span>`
+              : `<span class="dialogo-retrato-simbolo">${ico(retratoInfo.icone)}</span>`
           }
         </div>
         <div class="dialogo-conteudo">
@@ -647,29 +650,24 @@ export class JogoView {
   }
 
   private _dadosRetrato(
-    retrato: ClasseId | 'npc' | 'rei' | 'lich' | 'viajante' | undefined,
+    retrato: string | undefined,
     orador?: string
   ): { url: string | null; cor: string; icone: string; nome: string } {
     if (!retrato) {
       return { url: null, cor: '#8a7a60', icone: '◈', nome: orador ?? 'Heindar' };
     }
+    // O arquivo existe em public/assets/retratos; usamos a URL direto no CSS
+    // (o navegador carrega sozinho) em vez de depender do cache já aquecido.
+    const url = ASSETS.retrato(retrato);
     const especial = RETRATOS_ESPECIAIS[retrato];
     if (especial) {
-      return {
-        url: obterImagem(ASSETS.retrato(retrato)) ? ASSETS.retrato(retrato) : null,
-        cor: especial.cor,
-        icone: especial.icone,
-        nome: especial.nome
-      };
+      return { url, cor: especial.cor, icone: especial.icone, nome: especial.nome };
     }
     const info = CLASSES[retrato as ClasseId];
-    const url = ASSETS.retrato(retrato);
-    return {
-      url: obterImagem(url) ? url : null,
-      cor: info.cor,
-      icone: info.icone,
-      nome: info.nome
-    };
+    if (!info) {
+      return { url, cor: '#8a7a60', icone: '◈', nome: orador ?? 'Heindar' };
+    }
+    return { url, cor: info.cor, icone: info.icone, nome: info.nome };
   }
 
   // ================================= TEXTO =================================
@@ -695,6 +693,7 @@ export class JogoView {
     this._overlay = null;
     this._estadoBatalha = estado;
     this._batalhaPendente = null;
+    this._batalhaMenu = 'raiz';
     this._teclas.clear();
     this._raiz.className = 'app app-batalha';
     this._renderBatalha();
@@ -702,6 +701,8 @@ export class JogoView {
 
   atualizarBatalha(estado: EstadoBatalhaView): void {
     this._estadoBatalha = estado;
+    this._batalhaMenu = 'raiz';
+    this._batalhaPendente = null;
     this._renderBatalha();
   }
 
@@ -712,30 +713,28 @@ export class JogoView {
     }
 
     const pendente = this._batalhaPendente;
-    const alvoInimigo = pendente?.alvo === 'inimigo';
-    const alvoAliado = pendente?.alvo === 'aliado' || pendente?.alvo === 'aliadoCaido';
     const resultado = estado.resultado;
     const ator = estado.atorAtual;
     const faseSelecao = estado.fase === 'selecao' && !resultado;
+    const alvoInimigo = pendente?.alvo === 'inimigo';
+    const alvoAliado = pendente?.alvo === 'aliado' || pendente?.alvo === 'aliadoCaido';
 
-    const cartaoInimigo = (inimigo: CombatenteView): string => {
+    const cartaInimigo = (inimigo: CombatenteView): string => {
       const selecionavel = alvoInimigo && inimigo.vivo;
+      const url = ASSETS.inimigoBatalha(inimigo.forma ?? 'inimigo');
       return `
-        <article class="combatente combatente-inimigo ${inimigo.vivo ? '' : 'derrotado'} ${selecionavel ? 'alvo-selecionavel' : ''}" style="--cor-classe:${inimigo.cor}"
-          ${selecionavel ? `data-cmd="batalha-alvo:${inimigo.id}"` : ''}>
-          <div class="combatente-topo">
-            <span class="combatente-icone">${inimigo.icone}</span>
-            <span class="combatente-nome">${escapar(inimigo.nome)}</span>
-            <span class="combatente-nivel">Nv.${inimigo.nivel}</span>
-          </div>
-          <div class="combatente-tipo">${escapar(inimigo.classe)}${inimigo.fase === 2 ? ' · Fase 2' : ''}</div>
+        <button
+          class="inimigo-batalha ${inimigo.vivo ? '' : 'derrotado'} ${selecionavel ? 'alvo-selecionavel' : ''} ${inimigo.chefe ? 'chefe' : ''}"
+          style="--cor-inimigo:${inimigo.cor}"
+          ${selecionavel ? `data-cmd="batalha-alvo:${inimigo.id}"` : 'disabled'}
+          type="button"
+        >
+          <span class="inimigo-arte"><img src="${url}" alt="" draggable="false"></span>
+          <span class="inimigo-nome">${escapar(inimigo.nome)}${inimigo.fase === 2 ? ' · Fase 2' : ''}</span>
+          <span class="inimigo-pv">${inimigo.pv}/${inimigo.pvMaximo} PV</span>
           ${barra(inimigo.pv, inimigo.pvMaximo, 'barra-pv')}
-          <div class="combatente-recursos">
-            <span>${inimigo.pv}/${inimigo.pvMaximo} PV</span>
-            <span>Vel. ${inimigo.velocidade}</span>
-          </div>
-          <div class="combatente-efeitos">${this._efeitosHtml(inimigo)}</div>
-        </article>
+          <span class="inimigo-efeitos">${this._efeitosHtml(inimigo)}</span>
+        </button>
       `;
     };
 
@@ -744,188 +743,169 @@ export class JogoView {
       const alvoValido =
         alvoAliado && (pendente?.alvo === 'aliado' ? aliado.vivo : !aliado.vivo);
       return `
-        <article class="combatente combatente-aliado ${aliado.vivo ? '' : 'derrotado'} ${ativo ? 'em-acao' : ''} ${alvoValido ? 'alvo-selecionavel' : ''}" style="--cor-classe:${aliado.cor}"
-          ${alvoValido ? `data-cmd="batalha-alvo:${aliado.id}"` : ''}>
-          <div class="combatente-topo">
-            <span class="combatente-icone">${aliado.icone}</span>
-            <span class="combatente-nome">${escapar(nomeCurto(aliado.nome, 17))}</span>
-            <span class="combatente-nivel">Nv.${aliado.nivel}</span>
-          </div>
-          ${barra(aliado.pv, aliado.pvMaximo, 'barra-pv')}
-          ${barra(aliado.mana, aliado.manaMaximo, 'barra-mana')}
-          <div class="combatente-recursos">
-            <span>${aliado.pv}/${aliado.pvMaximo} PV</span>
-            <span>${aliado.mana}/${aliado.manaMaximo} MP</span>
-          </div>
-          <div class="combatente-efeitos">${this._efeitosHtml(aliado)}</div>
-        </article>
+        <button
+          class="membro-batalha ${aliado.vivo ? '' : 'derrotado'} ${ativo ? 'em-acao' : ''} ${alvoValido ? 'alvo-selecionavel' : ''}"
+          style="--cor-classe:${aliado.cor}"
+          ${alvoValido ? `data-cmd="batalha-alvo:${aliado.id}"` : 'disabled'}
+          type="button"
+        >
+          <span class="membro-icone">${ico(aliado.icone)}</span>
+          <span class="membro-dados">
+            <span class="membro-nome">${escapar(nomeCurto(aliado.nome, 14))}</span>
+            <span class="membro-numeros">
+              <span>PV ${aliado.pv}/${aliado.pvMaximo}</span>
+              <span>MP ${aliado.mana}/${aliado.manaMaximo}</span>
+            </span>
+            ${barra(aliado.pv, aliado.pvMaximo, 'barra-pv')}
+          </span>
+          <span class="membro-efeitos">${this._efeitosHtml(aliado)}</span>
+        </button>
       `;
     };
 
-    const acoesHtml = estado.acoes.length
-      ? estado.acoes
-          .map((acao) => {
-            const ativa = pendente?.id === acao.id && pendente.tipo === 'habilidade';
-            return `
-              <button class="acao ${ativa ? 'selecionada' : ''}" data-cmd="batalha-acao:${acao.id}" ${acao.disponivel ? '' : 'disabled'}>
-                <span class="acao-icone">${acao.icone}</span>
-                <span class="acao-dados">
-                  <strong>${escapar(acao.nome)}</strong>
-                  <small>${escapar(acao.descricao)}</small>
-                </span>
-                <span class="acao-custo">${acao.custo > 0 ? `${acao.custo} MP` : '—'}</span>
-              </button>
-            `;
-          })
-          .join('')
-      : '';
+    const ataques = estado.acoes.filter(
+      (acao) => acao.tipo === 'ataque' || acao.tipo === 'habilidade'
+    );
 
-    const itensHtml = estado.itens.length
+    const listaAtaques = ataques
+      .map(
+        (acao) => `
+          <button class="comando-batalha comando-ataque" data-cmd="batalha-acao:${acao.id}" ${acao.disponivel ? '' : 'disabled'} type="button">
+            <span class="comando-icone">${ico(acao.icone)}</span>
+            <span class="comando-dados">
+              <strong>${escapar(acao.nome)}</strong>
+              <small>${escapar(acao.descricao)}</small>
+            </span>
+            <span class="comando-custo">${acao.custo > 0 ? `${acao.custo} MP` : ''}</span>
+          </button>
+        `
+      )
+      .join('');
+
+    const listaItens = estado.itens.length
       ? estado.itens
           .map(
             (item) => `
-              <button class="item-batalha" data-cmd="batalha-item:${item.id}" title="${escapar(item.descricao)}">
-                <span>${item.icone}</span>
-                <strong>${escapar(item.nome)}</strong>
-                <small>×${item.quantidade}</small>
+              <button class="comando-batalha comando-item" data-cmd="batalha-item:${item.id}" type="button" title="${escapar(item.descricao)}">
+                <span class="comando-icone">${ico(item.icone)}</span>
+                <span class="comando-dados">
+                  <strong>${escapar(item.nome)}</strong>
+                  <small>${escapar(item.descricao)}</small>
+                </span>
+                <span class="comando-custo">×${item.quantidade}</span>
               </button>
             `
           )
           .join('')
-      : '<p class="vazio">Sem consumíveis na mochila.</p>';
+      : '<p class="batalha-vazio">Nenhum consumível na bolsa.</p>';
 
-    const ordemHtml = estado.ordem.length
-      ? estado.ordem
-          .map(
-            (entrada) =>
-              `<li class="${entrada.tipo === 'combo' ? 'combo' : ''}"><span>${entrada.icone}</span><strong>${escapar(entrada.nomes.join(' + '))}</strong><small>Vel. ${entrada.velocidade.toFixed(1)}</small></li>`
-          )
-          .join('')
-      : '<li class="ordem-vazia">A ordem será definida quando todas as ações forem declaradas.</li>';
-
-    const declaracoesHtml = estado.declaracoes.length
-      ? estado.declaracoes
-          .map((declaracao) => `<span class="declaracao"><b>${declaracao.icone}</b> ${escapar(declaracao.ator)} · ${escapar(declaracao.acao)}</span>`)
-          .join('')
-      : '<span class="vazio">Nenhuma ação declarada.</span>';
-
-    const logHtml = estado.historico.length
-      ? estado.historico
-          .slice(-7)
-          .map((linha) => `<p>${escapar(linha)}</p>`)
-          .join('')
-      : '<p class="vazio">O silêncio antes do aço.</p>';
-
-    const pendenteHtml = pendente
-      ? `<div class="alvo-aviso"><span>Escolha o alvo de <strong>${escapar(pendente.nome)}</strong></span><button class="botao botao-mini" data-cmd="batalha-cancelar-alvo">Cancelar</button></div>`
-      : '';
-
-    const resultadoHtml = resultado
-      ? `
-        <div class="resultado-cortina">
-          <div class="resultado-caixa ${resultado.vitoria ? 'vitoria' : resultado.fugiu ? 'fuga' : 'derrota'}">
-            <span class="resultado-simbolo">${resultado.vitoria ? '✦' : resultado.fugiu ? '➶' : '☠'}</span>
-            <h2>${resultado.vitoria ? 'Vitória' : resultado.fugiu ? 'Fuga' : 'O grupo caiu'}</h2>
-            <p>${resultado.vitoria ? 'O caminho está livre. Por enquanto.' : resultado.fugiu ? 'Vocês escaparam — desta vez.' : 'A escuridão cobra seu preço. Mas o juramento ainda respira.'}</p>
-            ${
-              resultado.vitoria && estado.recompensa
-                ? `
-                  <div class="resultado-recompensas">
-                    <span><b>+${estado.recompensa.xp}</b> XP</span>
-                    <span><b>+${estado.recompensa.ouro}</b> ouro</span>
-                    ${
-                      estado.recompensa.itens.length
-                        ? `<span>${estado.recompensa.itens.map((item) => `${item.icone} ${escapar(item.nome)} ×${item.quantidade}`).join(', ')}</span>`
-                        : ''
-                    }
-                  </div>
-                  ${
-                    estado.recompensa.niveis.length
-                      ? `<div class="resultado-niveis">${estado.recompensa.niveis.map((nivel) => `<span>${escapar(nivel)}</span>`).join('')}</div>`
-                      : ''
-                  }
-                `
-                : ''
-            }
-            <div class="resultado-rodape">
-              <span>${resultado.rodadaFinal} rodada(s) · ${escapar(resultado.nomeLocal)}</span>
-              <button class="botao botao-principal" data-cmd="batalha-continuar">Continuar</button>
-            </div>
-          </div>
+    let comandos = '';
+    if (resultado) {
+      comandos = '';
+    } else if (pendente) {
+      comandos = `
+        <div class="batalha-alvo-aviso">
+          <span>Escolha o alvo de <strong>${escapar(pendente.nome)}</strong>.</span>
+          <button class="botao botao-mini" data-cmd="batalha-cancelar-alvo" type="button">Cancelar</button>
         </div>
-      `
-      : '';
+      `;
+    } else if (!faseSelecao) {
+      comandos = '';
+    } else if (this._batalhaMenu === 'ataques') {
+      comandos = `
+        <div class="batalha-submenu">
+          <div class="batalha-submenu-topo">
+            <span>ATAQUES DE ${escapar(ator?.nome ?? '—').toUpperCase()}</span>
+            <button class="botao botao-mini" data-cmd="batalha-menu:voltar" type="button">Voltar</button>
+          </div>
+          ${listaAtaques || '<p class="batalha-vazio">Nenhum ataque disponível.</p>'}
+        </div>
+      `;
+    } else if (this._batalhaMenu === 'itens') {
+      comandos = `
+        <div class="batalha-submenu">
+          <div class="batalha-submenu-topo">
+            <span>ITENS</span>
+            <button class="botao botao-mini" data-cmd="batalha-menu:voltar" type="button">Voltar</button>
+          </div>
+          ${listaItens}
+        </div>
+      `;
+    } else {
+      comandos = `
+        <div class="batalha-comandos">
+          <button class="comando-principal" data-cmd="batalha-menu:ataques" type="button">
+            <span>⚔</span> Atacar
+          </button>
+          <button class="comando-principal" data-cmd="batalha-comando:defender" type="button">
+            <span>🔰</span> Defender
+          </button>
+          <button class="comando-principal" data-cmd="batalha-menu:itens" type="button">
+            <span>🎒</span> Itens
+          </button>
+          <button class="comando-principal" data-cmd="batalha-fugir" ${estado.podeFugir ? '' : 'disabled'} type="button">
+            <span>➶</span> Fugir
+          </button>
+        </div>
+      `;
+    }
+
+    let textoHtml = '';
+    if (resultado) {
+      const linhas: string[] = [];
+      if (resultado.vitoria) {
+        linhas.push('Vitória! O caminho está livre.');
+        if (estado.recompensa) {
+          linhas.push(`+${estado.recompensa.xp} XP · +${estado.recompensa.ouro} ouro`);
+          if (estado.recompensa.itens.length > 0) {
+            linhas.push(
+              estado.recompensa.itens
+                .map((item) => `${ico(item.icone)} ${escapar(item.nome)} ×${item.quantidade}`)
+                .join('  ')
+            );
+          }
+          for (const nivel of estado.recompensa.niveis) {
+            linhas.push(escapar(nivel));
+          }
+        }
+      } else if (resultado.fugiu) {
+        linhas.push('O grupo escapou — desta vez.');
+      } else {
+        linhas.push('O grupo caiu. A última memória será restaurada.');
+      }
+      linhas.push('Pressione Enter para continuar.');
+      textoHtml = linhas.map((linha) => `<p>${linha}</p>`).join('');
+    } else if (estado.fase === 'resolucao') {
+      const mensagem = estado.historico[estado.historico.length - 1] ?? 'O silêncio antes do aço.';
+      textoHtml = `<p>${escapar(mensagem)}</p><p class="texto-enter">Enter para avançar</p>`;
+    } else if (ator) {
+      textoHtml = `<p><strong>${escapar(ator.nome)}</strong> — escolha uma ação.</p>`;
+    } else {
+      textoHtml = '<p>O silêncio antes do aço.</p>';
+    }
 
     this._raiz.innerHTML = `
       <section class="tela-batalha" data-tema="${estado.tema}">
         <div class="cenario-batalha" style="--imagem-batalha:url('${ASSETS.fundoBatalha(estado.tema)}')" aria-hidden="true"></div>
 
-        <header class="batalha-cabecalho">
-          <div>
-            <span class="sobretitulo">${this._nomeModo(estado.modo)}</span>
-            <h2>${escapar(estado.nomeLocal)}</h2>
-          </div>
-          <div class="batalha-rodada">
-            <span>Rodada</span>
-            <strong>${estado.rodada}</strong>
-          </div>
+        <header class="batalha-topo">
+          <span class="batalha-modo">${this._nomeModo(estado.modo)}</span>
+          <h2>${escapar(estado.nomeLocal)}</h2>
+          <span class="batalha-rodada">Rodada ${estado.rodada}</span>
         </header>
 
-        <div class="campo-batalha">
-          <div class="linha-inimigos">
-            ${estado.inimigos.map(cartaoInimigo).join('')}
-          </div>
-
-          <div class="linha-aliados">
-            ${estado.aliados.map(cartaoAliado).join('')}
-          </div>
+        <div class="batalha-inimigos">
+          ${estado.inimigos.map(cartaInimigo).join('')}
         </div>
 
-        <aside class="painel-batalha">
-          <div class="painel-batalha-topo">
-            <div class="ator-atual">
-              ${
-                ator
-                  ? `<span class="ator-icone" style="--cor-classe:${ator.cor}">${ator.icone}</span>
-                     <span><small>Declarando agora</small><strong>${escapar(ator.nome)}</strong></span>`
-                  : `<span class="ator-icone">✦</span><span><small>${estado.fase === 'resolucao' ? 'Resolvendo' : 'Aguardando'}</small><strong>${estado.fase === 'resolucao' ? 'A ordem da velocidade' : 'Todos prontos'}</strong></span>`
-              }
-            </div>
-            <span class="fase-etiqueta">${faseSelecao ? 'Declaração' : estado.fase === 'resolucao' ? 'Resolução' : 'Fim'}</span>
-          </div>
+        <div class="batalha-aliados">
+          ${estado.aliados.map(cartaoAliado).join('')}
+        </div>
 
-          ${pendenteHtml}
-
-          <div class="painel-secao">
-            <h3>Ações</h3>
-            <div class="lista-acoes">${acoesHtml || '<p class="vazio">Aguardando a resolução das ações.</p>'}</div>
-          </div>
-
-          <div class="painel-secao painel-itens">
-            <h3>Mochila de batalha</h3>
-            <div class="lista-itens-batalha">${itensHtml}</div>
-          </div>
-
-          <div class="painel-secao painel-ordem">
-            <h3>Ordem por velocidade</h3>
-            <ol class="lista-ordem">${ordemHtml}</ol>
-            <div class="declaracoes">${declaracoesHtml}</div>
-          </div>
-
-          <div class="painel-secao painel-log">
-            <h3>Crônica da batalha</h3>
-            <div class="log-batalha">${logHtml}</div>
-          </div>
-
-          <div class="batalha-controles">
-            <button class="botao botao-mini" data-cmd="batalha-auto" ${faseSelecao ? '' : 'disabled'}>Auto</button>
-            <button class="botao botao-mini" data-cmd="batalha-voltar" ${faseSelecao ? '' : 'disabled'}>Voltar</button>
-            <button class="botao botao-mini" data-cmd="batalha-fugir" ${faseSelecao && estado.podeFugir ? '' : 'disabled'}>Fugir</button>
-            <button class="botao botao-principal botao-avancar" data-cmd="batalha-avancar" ${estado.fase === 'resolucao' ? '' : 'disabled'}>Próxima ação</button>
-          </div>
-        </aside>
-
-        ${resultadoHtml}
+        <div class="batalha-interface">
+          <div class="batalha-comandos-area">${comandos}</div>
+          <div class="batalha-texto">${textoHtml}</div>
+        </div>
       </section>
     `;
   }
@@ -937,7 +917,7 @@ export class JogoView {
     return combatente.efeitos
       .map(
         (efeito) =>
-          `<span class="efeito-icone" title="${escapar(efeito.nome)} · ${efeito.duracao} turno(s)">${efeito.icone}<small>${efeito.duracao}</small></span>`
+          `<span class="efeito-icone" title="${escapar(efeito.nome)} · ${efeito.duracao} turno(s)">${ico(efeito.icone)}<small>${efeito.duracao}</small></span>`
       )
       .join('');
   }
@@ -982,7 +962,7 @@ export class JogoView {
             <div class="slot-dados">
               <strong>${meta.existe ? escapar(meta.area ?? 'Heindar') : 'Espaço vazio'}</strong>
               <span>${meta.existe ? dadosSalvamento(meta) : 'Nenhuma memória guardada neste cristal.'}</span>
-              ${meta.existe ? `<small>${escapar(meta.nomeJogo ?? 'O Juramento Quebrado')}</small>` : ''}
+              ${meta.existe ? `<small>${escapar(meta.nomeJogo ?? 'Juramento')}</small>` : ''}
             </div>
             <div class="slot-acoes">${acoes.join('')}</div>
           </article>
@@ -1024,7 +1004,7 @@ export class JogoView {
                 : `<button class="botao botao-mini" data-cmd="vender:${item.id}">Vender · ${Math.max(1, Math.floor(item.preco * 0.5))}</button>`;
             return `
               <article class="linha-item raridade-${item.raridade}">
-                <span class="linha-item-icone">${item.icone}</span>
+                <span class="linha-item-icone">${ico(item.icone)}</span>
                 <div class="linha-item-dados">
                   <strong>${escapar(item.nome)}</strong>
                   <span>${escapar(item.descricao)}</span>
@@ -1078,7 +1058,7 @@ export class JogoView {
         const podeContratar = !mercador.contratado && estado.ouro >= mercador.custo;
         return `
           <article class="cartao-mercenario ${mercador.contratado ? 'contratado' : ''}" style="--cor-classe:${mercador.cor}">
-            <span class="mercenario-icone">${mercador.icone}</span>
+            <span class="mercenario-icone">${ico(mercador.icone)}</span>
             <div class="mercenario-dados">
               <span class="mercenario-classe">${escapar(CLASSES[mercador.classe].nome)}</span>
               <h3>${escapar(mercador.nome)}</h3>
@@ -1127,43 +1107,43 @@ export class JogoView {
 
     const abas: Array<{ id: AbaMenu; nome: string; icone: string }> = [
       { id: 'grupo', nome: 'Grupo', icone: '⚔' },
-      { id: 'inventario', nome: 'Mochila', icone: '🎒' },
-      { id: 'equipamento', nome: 'Equipamento', icone: '🛡' },
-      { id: 'missoes', nome: 'Juramentos', icone: '✦' },
-      { id: 'codice', nome: 'Códice', icone: '📖' },
-      { id: 'config', nome: 'Ajustes', icone: '⚙' }
+      { id: 'itens', nome: 'Itens', icone: '🎒' },
+      { id: 'equipamentos', nome: 'Equipamentos', icone: '🛡' },
+      { id: 'chave', nome: 'Itens Chave', icone: '🗝' },
+      { id: 'opcoes', nome: 'Opções', icone: '⚙' }
     ];
 
     this._montarSobreposicao(`
-      <div class="painel painel-menu">
-        <div class="painel-cabecalho menu-cabecalho">
-          <div>
-            <span class="painel-sobretitulo">${escapar(estado.local)}</span>
-            <h2>Diário do Juramento</h2>
+      <div class="menu-fundo" style="--fundo-menu:url('${ASSETS.fundoBatalha(estado.tema)}')">
+        <div class="painel painel-menu">
+          <div class="painel-cabecalho menu-cabecalho">
+            <div>
+              <span class="painel-sobretitulo">${escapar(estado.local)}</span>
+              <h2>Diário do Juramento</h2>
+            </div>
+            <div class="menu-recursos">
+              <span>${formatarOuro(estado.ouro)}</span>
+            </div>
+            <button class="botao-fechar" data-cmd="fechar-menu" aria-label="Fechar">×</button>
           </div>
-          <div class="menu-recursos">
-            <span>${formatarOuro(estado.ouro)}</span>
-            <span>${formatarTempo(estado.tempoJogo)}</span>
+
+          <nav class="abas abas-menu">
+            ${abas
+              .map(
+                (aba) =>
+                  `<button class="aba ${estado.aba === aba.id ? 'ativa' : ''}" data-cmd="aba:${aba.id}"><span>${ico(aba.icone)}</span>${aba.nome}</button>`
+              )
+              .join('')}
+          </nav>
+
+          <div class="menu-conteudo">
+            ${this._conteudoMenu(estado)}
           </div>
-          <button class="botao-fechar" data-cmd="fechar-menu" aria-label="Fechar">×</button>
-        </div>
 
-        <nav class="abas abas-menu">
-          ${abas
-            .map(
-              (aba) =>
-                `<button class="aba ${estado.aba === aba.id ? 'ativa' : ''}" data-cmd="aba:${aba.id}"><span>${aba.icone}</span>${aba.nome}</button>`
-            )
-            .join('')}
-        </nav>
-
-        <div class="menu-conteudo">
-          ${this._conteudoMenu(estado)}
-        </div>
-
-        <div class="painel-acoes-fim menu-rodape">
-          <span class="dica">Salvar só é possível em cristais de memória espalhados por Heindar.</span>
-          <button class="botao" data-cmd="fechar-menu">Continuar jornada</button>
+          <div class="painel-acoes-fim menu-rodape">
+            <span class="dica">Salve nos cristais de memória. A última memória é restaurada se o grupo cair.</span>
+            <button class="botao" data-cmd="fechar-menu">Continuar jornada</button>
+          </div>
         </div>
       </div>
     `, 'sobreposicao-menu');
@@ -1173,16 +1153,14 @@ export class JogoView {
     switch (estado.aba) {
       case 'grupo':
         return this._menuGrupo(estado);
-      case 'inventario':
-        return this._menuInventario(estado);
-      case 'equipamento':
+      case 'itens':
+        return this._menuItens(estado);
+      case 'equipamentos':
         return this._menuEquipamento(estado);
-      case 'missoes':
-        return this._menuMissoes(estado);
-      case 'codice':
-        return this._menuCodice();
-      case 'config':
-        return this._menuConfig(estado);
+      case 'chave':
+        return this._menuChave(estado);
+      case 'opcoes':
+        return this._menuOpcoes(estado);
     }
   }
 
@@ -1192,7 +1170,7 @@ export class JogoView {
       return `
         <article class="ficha-heroi ${ficha.vivo ? '' : 'caido'}" style="--cor-classe:${info.cor}">
           <div class="ficha-topo">
-            <span class="ficha-icone">${info.icone}</span>
+            <span class="ficha-icone">${ico(info.icone)}</span>
             <div>
               <h3>${escapar(ficha.nome)}</h3>
               <span>${info.nome} · Nv. ${ficha.nivel}</span>
@@ -1226,13 +1204,13 @@ export class JogoView {
             ${ficha.habilidades
               .map(
                 (habilidade) =>
-                  `<span title="${escapar(habilidade.descricao)}">${habilidade.icone} ${escapar(habilidade.nome)} <small>${habilidade.custo} MP</small></span>`
+                  `<span title="${escapar(habilidade.descricao)}">${ico(habilidade.icone)} ${escapar(habilidade.nome)} <small>${habilidade.custo} MP</small></span>`
               )
               .join('')}
           </div>
           ${
             ficha.efeitos.length
-              ? `<div class="ficha-efeitos">${ficha.efeitos.map((efeito) => `<span>${efeito.icone} ${escapar(efeito.nome)} (${efeito.duracao})</span>`).join('')}</div>`
+              ? `<div class="ficha-efeitos">${ficha.efeitos.map((efeito) => `<span>${ico(efeito.icone)} ${escapar(efeito.nome)} (${efeito.duracao})</span>`).join('')}</div>`
               : ''
           }
           <div class="ficha-acoes">
@@ -1265,16 +1243,17 @@ export class JogoView {
     `;
   }
 
-  private _menuInventario(estado: EstadoMenuView): string {
+  private _menuItens(estado: EstadoMenuView): string {
     const pendente = this._menuPendente?.tipo === 'item' ? this._menuPendente : null;
     const alvos = pendente ? this._alvosDoItem(pendente.id, estado) : '';
-    const itens = estado.inventario.length
-      ? estado.inventario
+    const itens = estado.inventario.filter((item) => item.tipo !== 'chave' && !item.equipavel);
+    const lista = itens.length
+      ? itens
           .map((item) => {
             const consumivel = item.tipo === 'consumivel';
             return `
               <article class="linha-item raridade-${item.raridade}">
-                <span class="linha-item-icone">${item.icone}</span>
+                <span class="linha-item-icone">${ico(item.icone)}</span>
                 <div class="linha-item-dados">
                   <strong>${escapar(item.nome)} <small>×${item.quantidade}</small></strong>
                   <span>${escapar(item.descricao)}</span>
@@ -1293,10 +1272,37 @@ export class JogoView {
     return `
       ${alvos}
       <div class="menu-secao-cabecalho">
-        <h3>Mochila compartilhada</h3>
-        <p>Consumíveis curam, restauram mana ou revivem aliados. Equipamentos precisam ser equipados em um herói.</p>
+        <h3>Bolsa de viagem</h3>
+        <p>Consumíveis curam, restauram mana ou revivem aliados. Equipamentos ficam na aba própria.</p>
       </div>
-      <div class="lista-inventario">${itens}</div>
+      <div class="lista-inventario">${lista}</div>
+    `;
+  }
+
+  private _menuChave(estado: EstadoMenuView): string {
+    const chaves = estado.chaves.length
+      ? estado.chaves
+          .map(
+            (item) => `
+              <article class="linha-item item-chave raridade-${item.raridade}">
+                <span class="linha-item-icone">${ico(item.icone)}</span>
+                <div class="linha-item-dados">
+                  <strong>${escapar(item.nome)} <small>×${item.quantidade}</small></strong>
+                  <span>${escapar(item.descricao)}</span>
+                  <small>Item de progressão · não pode ser descartado nem vendido</small>
+                </div>
+              </article>
+            `
+          )
+          .join('')
+      : '<p class="vazio">Nenhum item-chave encontrado. Machados, lágrimas e chaves abrem os caminhos de Brumafria.</p>';
+
+    return `
+      <div class="menu-secao-cabecalho">
+        <h3>Itens Chave</h3>
+        <p>Guardados fora da mochila comum. Abrem passagens e contam a história do reino.</p>
+      </div>
+      <div class="lista-inventario">${chaves}</div>
     `;
   }
 
@@ -1310,7 +1316,7 @@ export class JogoView {
           .map(
             (item) => `
               <article class="linha-item raridade-${item.raridade}">
-                <span class="linha-item-icone">${item.icone}</span>
+                <span class="linha-item-icone">${ico(item.icone)}</span>
                 <div class="linha-item-dados">
                   <strong>${escapar(item.nome)} <small>×${item.quantidade}</small></strong>
                   <span>${escapar(item.descricao)}</span>
@@ -1329,7 +1335,7 @@ export class JogoView {
       .map(
         (ficha) => `
           <article class="resumo-equipamento" style="--cor-classe:${ficha.cor}">
-            <strong>${ficha.icone} ${escapar(ficha.nome)}</strong>
+            <strong>${ico(ficha.icone)} ${escapar(ficha.nome)}</strong>
             <span>${escapar(ficha.classe)} · Nv. ${ficha.nivel}</span>
             <div>
               <small>Arma</small><b>${escapar(nomeItem(ficha.equipamento.arma))}</b>
@@ -1353,101 +1359,30 @@ export class JogoView {
     `;
   }
 
-  private _menuMissoes(estado: EstadoMenuView): string {
-    return `
-      <div class="menu-secao-cabecalho">
-        <h3>Juramentos</h3>
-        <p>As missões principais conduzem ao santuário. As secundárias fortalecem o grupo.</p>
-      </div>
-      <div class="lista-missoes">
-        ${estado.missoes
-          .map(
-            (missao) => `
-              <article class="cartao-missao ${missao.concluida ? 'concluida' : ''} ${missao.principal ? 'principal' : ''}">
-                <div class="missao-marca">${missao.concluida ? '✓' : missao.principal ? '✦' : '◇'}</div>
-                <div class="missao-dados">
-                  <span>${missao.principal ? 'Juramento principal' : 'Encargo secundário'}</span>
-                  <h3>${escapar(missao.titulo)}</h3>
-                  <p>${escapar(missao.descricao)}</p>
-                  <small><b>Objetivo:</b> ${escapar(missao.objetivo)}</small>
-                  <small><b>Recompensa:</b> ${escapar(missao.recompensa)}</small>
-                </div>
-              </article>
-            `
-          )
-          .join('')}
-      </div>
-    `;
-  }
-
-  private _menuCodice(): string {
-    const classes = Object.values(CLASSES)
-      .map(
-        (classe) => `
-          <article class="cartao-classe" style="--cor-classe:${classe.cor}">
-            <span class="classe-icone">${classe.icone}</span>
-            <div>
-              <h3>${classe.nome}</h3>
-              <small>${classe.papel}</small>
-              <p>${classe.descricao}</p>
-            </div>
-          </article>
-        `
-      )
-      .join('');
-
-    const combos = COMBOS.map(
-      (combo) => `
-        <article class="cartao-combo">
-          <span class="combo-icone">${combo.icone}</span>
-          <div>
-            <h3>${escapar(combo.nome)}</h3>
-            <p>${escapar(combo.descricao)}</p>
-            <small>${combo.requisitos
-              .map((requisito) => `${CLASSES[requisito.classe].nome} · ${escapar(requisito.habilidadeId.replace(/_/g, ' '))}`)
-              .join(' + ')}</small>
-          </div>
-        </article>
-      `
-    ).join('');
-
-    return `
-      <div class="codice-intro">
-        <p>Heindar já teve um sol. Hoje tem três guardiões, três fragmentos e uma promessa quebrada. O Códice registra o que o grupo aprende pelo caminho.</p>
-      </div>
-      <div class="menu-secao-cabecalho"><h3>As onze classes</h3></div>
-      <div class="grade-classes">${classes}</div>
-      <div class="menu-secao-cabecalho">
-        <h3>Combos assinatura</h3>
-        <p>Declare as duas habilidades na mesma rodada. O combo substitui as duas ações por um golpe único.</p>
-      </div>
-      <div class="lista-combos">${combos}</div>
-    `;
-  }
-
-  private _menuConfig(estado: EstadoMenuView): string {
+  private _menuOpcoes(estado: EstadoMenuView): string {
     return `
       <div class="config-grade">
         <section class="config-bloco">
           <h3>Som</h3>
-          <p>Trilha e efeitos são sintetizados quando os arquivos de áudio ainda não existem.</p>
+          <p>Trilha das áreas e efeitos de combate.</p>
           <button class="botao" data-cmd="config-som">${estado.mutado ? '🔇 Ativar som' : '🔊 Desativar som'}</button>
         </section>
         <section class="config-bloco">
-          <h3>Controles</h3>
+          <h3>Como jogar</h3>
           <dl class="tabela-controles">
             <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Andar pelo mapa</dd>
             <dt><kbd>Shift</kbd></dt><dd>Correr</dd>
-            <dt><kbd>E</kbd> / <kbd>Espaço</kbd></dt><dd>Interagir e avançar diálogos</dd>
-            <dt><kbd>Esc</kbd> / <kbd>M</kbd></dt><dd>Abrir e fechar o menu</dd>
-            <dt>Mouse</dt><dd>Selecionar ações, alvos, itens e escolhas</dd>
+            <dt><kbd>E</kbd></dt><dd>Conversar, examinar e entrar</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Abrir o diário e a party</dd>
+            <dt><kbd>Enter</kbd></dt><dd>Avançar diálogos e textos de combate</dd>
+            <dt>Mouse</dt><dd>Escolher ações, alvos e itens</dd>
           </dl>
         </section>
         <section class="config-bloco">
           <h3>Jornada</h3>
-          <p>Tempo: ${formatarTempo(estado.tempoJogo)}<br>Ouro: ${formatarOuro(estado.ouro)}</p>
+          <p>Ouro: ${formatarOuro(estado.ouro)}</p>
           <button class="botao botao-perigo" data-cmd="config-titulo">Voltar ao título</button>
-          <small>Salve em um cristal antes de sair.</small>
+          <small>Salve em um cristal antes de sair. Se o grupo cair, a última memória volta com os itens usados.</small>
         </section>
       </div>
     `;
@@ -1460,7 +1395,7 @@ export class JogoView {
     return `
       <div class="seletor-alvo-menu">
         <div>
-          <strong>${definicao.icone} ${escapar(definicao.nome)}</strong>
+          <strong>${ico(definicao.icone)} ${escapar(definicao.nome)}</strong>
           <span>${reviver ? 'Escolha um aliado caído.' : 'Escolha quem recebe o efeito.'}</span>
         </div>
         <div class="botoes-alvo">
@@ -1485,7 +1420,7 @@ export class JogoView {
     return `
       <div class="seletor-alvo-menu">
         <div>
-          <strong>${definicao.icone} ${escapar(definicao.nome)}</strong>
+          <strong>${ico(definicao.icone)} ${escapar(definicao.nome)}</strong>
           <span>Escolha quem vai equipar. O item atual volta para a mochila.</span>
         </div>
         <div class="botoes-alvo">
@@ -1529,37 +1464,54 @@ export class JogoView {
     `;
   }
 
-  mostrarFinal(estatisticas: EstatisticasView): void {
+  mostrarFinal(_estatisticas: EstatisticasView): void {
     this._tela = 'final';
     this._overlay = null;
     this._teclas.clear();
     this._raiz.className = 'app app-final';
     this._raiz.innerHTML = `
-      <section class="tela-final tela-vitoria">
-        <div class="final-estrelas" aria-hidden="true"></div>
-        <div class="final-sol" aria-hidden="true"></div>
-        <div class="final-conteudo">
-          <p class="sobretitulo">O primeiro amanhecer</p>
-          <h1>O Juramento<br><span>Restaurado</span></h1>
-          <p class="final-texto">O céu demora a lembrar como amanhecer, mas lembra. Brumafria inteira sai para a rua. Ninguém fala. Todos choram. A noite eterna termina — não com uma coroa, mas com cinco pessoas cansadas voltando para casa.</p>
-
-          <div class="final-guardioes">
-            ${['Lenhador Oco', 'Dama do Lamento', 'Cavaleiro do Abismo']
-              .map((nome) => `<span class="${estatisticas.guardioes > 0 ? 'aceso' : ''}">${estatisticas.guardioes > 0 ? '✦' : '◇'} ${nome}</span>`)
-              .join('')}
+      <section class="tela-final tela-amanhecer">
+        <div class="amanhecer-fundo" aria-hidden="true"></div>
+        <div class="amanhecer-silhuetas" aria-hidden="true">
+          <div class="amanhecer-casas">
+            ${Array.from({ length: 7 }, (_, indice) => `<span style="--i:${indice}"></span>`).join('')}
           </div>
-
-          <div class="final-estatisticas">
-            <span><small>Tempo de jornada</small><b>${formatarTempo(estatisticas.tempoJogo)}</b></span>
-            <span><small>Batalhas</small><b>${estatisticas.batalhas}</b></span>
-            <span><small>Vitórias</small><b>${estatisticas.vitorias}</b></span>
-            <span><small>Nível médio</small><b>${estatisticas.nivelMedio}</b></span>
-            <span><small>Ouro restante</small><b>${formatarOuro(estatisticas.ouro)}</b></span>
-            <span><small>Guardiões</small><b>${estatisticas.guardioes}/3</b></span>
+          <div class="amanhecer-pessoas">
+            ${Array.from({ length: 9 }, (_, indice) => `<span style="--i:${indice}"></span>`).join('')}
           </div>
-          <p class="final-herois">${estatisticas.herois.map(escapar).join(' · ')}</p>
-          <button class="botao botao-principal" data-cmd="final-titulo">Voltar ao título</button>
         </div>
+        <div class="amanhecer-texto">
+          <p class="sobretitulo">O primeiro amanhecer</p>
+          <p>Quando o sol finalmente nasce, Brumafria inteira sai para a rua. Ninguém fala. Todos choram.</p>
+          <p>O céu demora a lembrar como amanhecer, mas lembra. A noite eterna termina — não com uma coroa, mas com cinco pessoas cansadas voltando para casa.</p>
+        </div>
+        <button class="botao botao-principal amanhecer-botao" data-cmd="final-creditos">Ver créditos</button>
+      </section>
+    `;
+  }
+
+  mostrarCreditos(): void {
+    this._tela = 'final';
+    this._overlay = null;
+    this._teclas.clear();
+    this._raiz.className = 'app app-final';
+    this._raiz.innerHTML = `
+      <section class="tela-final tela-creditos">
+        <div class="creditos-rolo">
+          <p class="sobretitulo">Juramento</p>
+          <h1>Créditos</h1>
+          <dl class="creditos-lista">
+            <div><dt>Direção e roteiro</dt><dd>[Nome do diretor]</dd></div>
+            <div><dt>Programação</dt><dd>[Nome da programação]</dd></div>
+            <div><dt>Design de sistemas</dt><dd>[Nome do design]</dd></div>
+            <div><dt>Arte e sprites</dt><dd>[Nome do artista]</dd></div>
+            <div><dt>Trilha sonora e efeitos</dt><dd>[Nome do compositor]</dd></div>
+            <div><dt>Testes</dt><dd>[Nomes dos colegas de teste]</dd></div>
+            <div><dt>Agradecimentos especiais</dt><dd>À turma que acompanhou Brumafria desde a primeira noite.</dd></div>
+          </dl>
+          <p class="creditos-final">O juramento foi restaurado.</p>
+        </div>
+        <button class="botao botao-principal" data-cmd="final-titulo">Voltar ao menu inicial</button>
       </section>
     `;
   }
@@ -1594,7 +1546,7 @@ export class JogoView {
           </section>
           <section>
             <h3>Progresso</h3>
-            <p>Elimine os três guardiões — floresta, pântano e fortaleza —, abra o portão do castelo e desça ao santuário. Salve nos cristais; eles também curam o grupo.</p>
+            <p>Escolha sua classe com Mestre Aldric e convide Lia. Depois siga a trilha da floresta, use o machado do Lenhador Oco na árvore caída, apague o incêndio com a Lágrima de Cristal e derrote os três guardiões. A nota do Cavaleiro leva à chave da biblioteca e ao Castelo Antigo.</p>
           </section>
         </div>
         <div class="painel-acoes-fim">
@@ -1636,8 +1588,21 @@ export class JogoView {
 
   // ================================ ENTRADA ================================
 
+  private _codigoTecla(evento: KeyboardEvent): string {
+    if (evento.code) {
+      return evento.code;
+    }
+    if (evento.key === ' ') {
+      return 'Space';
+    }
+    if (evento.key.length === 1) {
+      return `Key${evento.key.toUpperCase()}`;
+    }
+    return evento.key;
+  }
+
   private _teclaPressionada(evento: KeyboardEvent): void {
-    const code = evento.code;
+    const code = this._codigoTecla(evento);
     if (
       code === 'ArrowUp' ||
       code === 'ArrowDown' ||
@@ -1669,7 +1634,7 @@ export class JogoView {
         this._callbacks.fecharRecrutamento();
         return;
       }
-      if (this._overlay === 'slots' || this._overlay === 'ajuda') {
+      if (this._overlay === 'slots' || this._overlay === 'ajuda' || this._overlay === 'opcoes') {
         this._fecharOverlay();
         return;
       }
@@ -1680,7 +1645,18 @@ export class JogoView {
       return;
     }
 
-    if (code === 'KeyE' || code === 'Space' || code === 'Enter') {
+    if (this._tela === 'batalha') {
+      if (code === 'Enter' && this._estadoBatalha) {
+        if (this._estadoBatalha.resultado) {
+          this._callbacks.batalha({ tipo: 'continuar' });
+        } else if (this._estadoBatalha.fase === 'resolucao') {
+          this._callbacks.batalha({ tipo: 'avancar' });
+        }
+      }
+      return;
+    }
+
+    if (code === 'Enter') {
       if (this._overlay === 'dialogo') {
         if (!this._dialogoTemEscolhas) {
           this._callbacks.avancarDialogo();
@@ -1696,16 +1672,22 @@ export class JogoView {
       }
       if (this._tela === 'mundo') {
         this._callbacks.interagir();
+      }
+      return;
+    }
+
+    if (code === 'KeyE' || code === 'Space') {
+      if (this._overlay !== null) {
         return;
       }
-      if (this._tela === 'batalha' && this._estadoBatalha?.fase === 'resolucao') {
-        this._callbacks.batalha({ tipo: 'avancar' });
+      if (this._tela === 'mundo') {
+        this._callbacks.interagir();
       }
     }
   }
 
   private _teclaLiberada(evento: KeyboardEvent): void {
-    this._teclas.delete(evento.code);
+    this._teclas.delete(this._codigoTecla(evento));
     this._atualizarAndando();
   }
 
@@ -1748,11 +1730,25 @@ export class JogoView {
     const [nome, ...partes] = comando.split(':');
 
     switch (nome) {
+      case 'novo-jogo':
+        this._callbacks.novoJogo('Kael');
+        return;
       case 'continuar':
         this._callbacks.continuar();
         return;
       case 'abrir-slots-carregar':
         this._callbacks.abrirSlots('carregar');
+        return;
+      case 'abrir-opcoes':
+        this.mostrarOpcoes();
+        return;
+      case 'fechar-opcoes':
+        this._fecharOverlay();
+        return;
+      case 'opcoes-som':
+        this._callbacks.alternarSom();
+        this._mutado = !this._mutado;
+        this.mostrarOpcoes();
         return;
       case 'abrir-ajuda':
         this.mostrarAjuda();
@@ -1852,6 +1848,25 @@ export class JogoView {
       case 'fechar-recrutamento':
         this._callbacks.fecharRecrutamento();
         return;
+      case 'batalha-menu': {
+        const destino = partes[0];
+        this._batalhaMenu = destino === 'ataques' ? 'ataques' : destino === 'itens' ? 'itens' : 'raiz';
+        this._batalhaPendente = null;
+        this._renderBatalha();
+        return;
+      }
+      case 'batalha-comando':
+        if (partes[0] === 'defender') {
+          this._batalhaMenu = 'raiz';
+          this._batalhaPendente = {
+            tipo: 'defender',
+            id: 'defender',
+            nome: 'Defender',
+            alvo: 'aliado'
+          };
+          this._renderBatalha();
+        }
+        return;
       case 'batalha-acao':
         this._cliqueAcaoBatalha(partes[0] ?? '');
         return;
@@ -1883,6 +1898,9 @@ export class JogoView {
       case 'renascer':
         this._callbacks.renascer();
         return;
+      case 'final-creditos':
+        this.mostrarCreditos();
+        return;
       case 'final-titulo':
         this._callbacks.voltarTitulo();
         return;
@@ -1902,7 +1920,13 @@ export class JogoView {
     }
 
     if (acao.tipo === 'defender') {
-      this._callbacks.batalha({ tipo: 'defender' });
+      this._batalhaPendente = {
+        tipo: 'defender',
+        id: 'defender',
+        nome: acao.nome,
+        alvo: 'aliado'
+      };
+      this._renderBatalha();
       return;
     }
     if (acao.tipo === 'ataque') {
@@ -1962,6 +1986,10 @@ export class JogoView {
     }
     if (pendente.tipo === 'habilidade') {
       this._callbacks.batalha({ tipo: 'habilidade', habilidadeId: pendente.id, alvoId });
+      return;
+    }
+    if (pendente.tipo === 'defender') {
+      this._callbacks.batalha({ tipo: 'defender', protegeId: alvoId });
       return;
     }
     this._callbacks.batalha({ tipo: 'item', itemId: pendente.id, alvoId });

@@ -6,6 +6,7 @@ import type { Atributos, ClasseId } from '../model/tipos.js';
  * VELOCIDADE = ordem das ações, DEFESA = redução de dano, SORTE = crítico.
  */
 export const ATRIBUTOS_BASE: Record<ClasseId, Atributos> = {
+  sem_classe: { pvMaximo: 120, ataque: 10, manaMaximo: 20, velocidade: 9, defesa: 7, sorte: 6 },
   guerreiro: { pvMaximo: 145, ataque: 14, manaMaximo: 24, velocidade: 9, defesa: 10, sorte: 6 },
   mago: { pvMaximo: 85, ataque: 12, manaMaximo: 70, velocidade: 10, defesa: 5, sorte: 7 },
   arqueiro: { pvMaximo: 105, ataque: 13, manaMaximo: 36, velocidade: 14, defesa: 6, sorte: 12 },
@@ -20,6 +21,7 @@ export const ATRIBUTOS_BASE: Record<ClasseId, Atributos> = {
 };
 
 export const CRESCIMENTO: Record<ClasseId, Atributos> = {
+  sem_classe: { pvMaximo: 14, ataque: 1.8, manaMaximo: 2, velocidade: 1, defesa: 1.2, sorte: 0.4 },
   guerreiro: { pvMaximo: 16, ataque: 2.2, manaMaximo: 2, velocidade: 1, defesa: 1.6, sorte: 0.4 },
   mago: { pvMaximo: 9, ataque: 1.6, manaMaximo: 12, velocidade: 1.1, defesa: 0.8, sorte: 0.6 },
   arqueiro: { pvMaximo: 11, ataque: 2, manaMaximo: 3, velocidade: 1.6, defesa: 1, sorte: 1.1 },

@@ -27,7 +27,8 @@ export const TILE = {
   LAVA: 17,
   COLUNA: 18,
   PISO_SANTUARIO: 19,
-  BRASA: 20
+  BRASA: 20,
+  TAPETE: 21
 } as const;
 
 export type IdTile = (typeof TILE)[keyof typeof TILE];
@@ -181,6 +182,13 @@ export const TILES: Record<number, InfoTile> = {
     cor: '#3f3c55',
     corDetalhe: '#2d2b40',
     padrao: 'pedras'
+  },
+  [TILE.TAPETE]: {
+    nome: 'Tapete real',
+    solido: false,
+    cor: '#7d2f3a',
+    corDetalhe: '#a8505a',
+    padrao: 'liso'
   },
   [TILE.BRASA]: {
     nome: 'Brasa',

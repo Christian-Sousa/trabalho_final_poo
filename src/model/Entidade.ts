@@ -144,11 +144,14 @@ export class Npc extends EntidadeMundo {
   private _dialogo: string;
   private _dialogoRepeticao: string | null;
   private _flagRepeticao: string | null;
+  private _desapareceFlag: string | null;
+  private _apareceFlag: string | null;
   private _cor: string;
   private _forma: string;
   private _retrato: string | null;
   private _solido: boolean;
   private _lojaId: string | null;
+  private _visivel = true;
 
   constructor(spawn: SpawnNpc) {
     super(spawn);
@@ -156,6 +159,8 @@ export class Npc extends EntidadeMundo {
     this._dialogo = spawn.dialogo;
     this._dialogoRepeticao = spawn.dialogoRepeticao ?? null;
     this._flagRepeticao = spawn.flagRepeticao ?? null;
+    this._desapareceFlag = spawn.desapareceFlag ?? null;
+    this._apareceFlag = spawn.apareceFlag ?? null;
     this._cor = spawn.cor;
     this._forma = spawn.forma;
     this._retrato = spawn.retrato ?? null;
@@ -201,6 +206,22 @@ export class Npc extends EntidadeMundo {
 
   override get solido(): boolean {
     return this._solido;
+  }
+
+  override get visivel(): boolean {
+    return this._visivel;
+  }
+
+  override sincronizar(campanha: Campanha): void {
+    if (this._desapareceFlag && campanha.temFlag(this._desapareceFlag)) {
+      this._visivel = false;
+      return;
+    }
+    if (this._apareceFlag) {
+      this._visivel = campanha.temFlag(this._apareceFlag);
+      return;
+    }
+    this._visivel = true;
   }
 
   get lojaId(): string | null {

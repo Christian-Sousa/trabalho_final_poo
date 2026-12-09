@@ -19,8 +19,8 @@ import type {
 } from './tipos.js';
 
 export const LIMITE_GRUPO = 5;
-export const VERSAO_SAVE = 2;
-export const NOME_JOGO = 'O Juramento Quebrado';
+export const VERSAO_SAVE = 3;
+export const NOME_JOGO = 'Juramento';
 
 export interface ResultadoXp {
   personagem: string;
@@ -59,7 +59,7 @@ export class Campanha {
   private _inventario = new Inventario();
   private _party: Jogador[] = [];
   private _reserva: Jogador[] = [];
-  private _mapaAtual = 'mundo';
+  private _mapaAtual = 'brumafria';
   private _posicaoX = 0;
   private _posicaoY = 0;
   private _direcao: Direcao = 'cima';
@@ -75,12 +75,12 @@ export class Campanha {
   static novoJogo(nomeProtagonista = 'Kael'): Campanha {
     const campanha = new Campanha();
     const nome = nomeProtagonista.trim().length >= 2 ? nomeProtagonista.trim() : 'Kael';
-    const kael = criarPersonagem('guerreiro', campanha.proximoId(), nome, 1);
+    const kael = criarPersonagem('sem_classe', campanha.proximoId(), nome, 1);
     campanha._party = [kael];
     campanha._inventario = new Inventario(INVENTARIO_INICIAL);
     campanha._ouro = 80;
-    const inicio = MAPAS.mundo?.pontos.inicio ?? { x: 48, y: 55 };
-    campanha._mapaAtual = 'mundo';
+    const inicio = MAPAS.brumafria?.pontos.inicio ?? { x: 22, y: 20 };
+    campanha._mapaAtual = 'brumafria';
     campanha._posicaoX = inicio.x * 32 + 16;
     campanha._posicaoY = inicio.y * 32 + 28;
     campanha._direcao = 'cima';
@@ -347,6 +347,22 @@ export class Campanha {
     return personagem;
   }
 
+  /**
+   * Concede uma classe ao protagonista sem classe, preservando nível, XP,
+   * PV/MP e equipamentos. É o juramento feito diante do NPC de classe.
+   */
+  concederClasse(classe: ClasseId): Jogador | null {
+    const lider = this._party[0];
+    if (!lider || lider.classeId !== 'sem_classe') {
+      return null;
+    }
+    const dados = lider.paraDados();
+    const promovido = criarPersonagem(classe, lider.id, lider.nome, lider.nivel, lider.xp);
+    promovido.restaurarEstado({ ...dados, classe });
+    this._party[0] = promovido;
+    return promovido;
+  }
+
   contratarMercenario(classe: ClasseId): Jogador {
     const definicao = obterMercenario(classe);
     if (!definicao) {
@@ -412,6 +428,9 @@ export class Campanha {
 
   vender(itemId: string, quantidade = 1): void {
     const item = obterItem(itemId);
+    if (item.tipo === 'chave') {
+      throw new DadosInvalidosError(`${item.nome} é um item-chave e não pode ser vendido.`);
+    }
     this._inventario.remover(itemId, quantidade);
     const total = Math.max(1, Math.floor(item.preco * 0.5)) * Math.max(1, Math.floor(quantidade));
     this.adicionarOuro(total);
@@ -514,6 +533,28 @@ export class Campanha {
   }
 
   // --------------------------- PROGRESSÃO/VIDA ---------------------------
+
+  /** Revive automaticamente quem caiu, devolvendo parte dos PV ao fim do combate. */
+  reviverAposBatalha(): string[] {
+    const revividos: string[] = [];
+    for (const personagem of this.todos) {
+      if (!personagem.estaVivo()) {
+        personagem.reviver(0.25);
+        revividos.push(personagem.nome);
+      }
+    }
+    return revividos;
+  }
+
+  limparCondicoes(): void {
+    for (const personagem of this.todos) {
+      personagem.limparTodosEfeitos();
+    }
+  }
+
+  listarChaves(): EntradaInventario[] {
+    return this._inventario.listar('chave');
+  }
 
   curarGrupo(): void {
     for (const personagem of this.todos) {

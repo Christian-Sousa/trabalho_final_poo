@@ -1,8 +1,8 @@
 {
-  "name": "arena-de-batalha",
+  "name": "juramento",
   "version": "1.0.0",
   "private": true,
-  "description": "O Juramento Quebrado - RPG de turnos em TypeScript com exploração.",
+  "description": "Juramento - RPG de turnos em TypeScript com exploração, grupo de cinco heróis e arquitetura MVC.",
   "type": "module",
   "engines": {
     "node": ">=18"

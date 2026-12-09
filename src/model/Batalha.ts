@@ -278,7 +278,7 @@ export class Batalha {
       return this.inimigosDoAtor(ator).filter((inimigo) => inimigo.estaVivo());
     }
     if (acaoId === 'defender') {
-      return [];
+      return this._aliados.filter((aliado) => aliado.estaVivo());
     }
 
     const habilidade = ator.habilidades.find((candidata) => candidata.id === acaoId);
@@ -363,8 +363,12 @@ export class Batalha {
     });
   }
 
-  declararDefesa(atorId: number): void {
-    this.declarar({ atorId, tipo: 'defender' });
+  declararDefesa(atorId: number, protegeId?: number): void {
+    this.declarar({
+      atorId,
+      tipo: 'defender',
+      ...(protegeId !== undefined ? { protegeId } : {})
+    });
   }
 
   voltarDeclaracao(): void {
@@ -547,6 +551,12 @@ export class Batalha {
     }
 
     if (acao.tipo === 'defender') {
+      if (acao.protegeId !== undefined) {
+        const protegido = this.localizar(acao.protegeId);
+        if (!protegido || !protegido.estaVivo() || !this._aliados.includes(protegido)) {
+          throw new AlvoInvalidoError('Escolha um aliado vivo para proteger.');
+        }
+      }
       return;
     }
 
@@ -858,9 +868,14 @@ export class Batalha {
           );
           break;
         }
-        case 'defender':
-          resultados.push(ator.defender());
+        case 'defender': {
+          const protegido =
+            declaracao.protegeId !== undefined
+              ? this._aliados.find((aliado) => aliado.id === declaracao.protegeId)
+              : undefined;
+          resultados.push(ator.defender(protegido));
           break;
+        }
       }
     } catch (erro) {
       if (erro instanceof ErroDeJogo) {

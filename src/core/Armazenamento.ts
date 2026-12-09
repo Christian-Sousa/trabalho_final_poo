@@ -3,7 +3,7 @@ import { VERSAO_SAVE } from '../model/Campanha.js';
 import type { DadosCampanhaSalvo, MetaSalvamento } from '../model/tipos.js';
 import { MAPAS } from '../data/mapa.js';
 
-const PREFIXO = 'juramento_quebrado_slot_';
+const PREFIXO = 'juramento_slot_';
 const TOTAL_SLOTS = 3;
 
 /**
@@ -116,6 +116,7 @@ export class Armazenamento {
         nomeJogo: dados.nomeJogo,
         area: mapa?.nome ?? dados.mapa,
         nivelMedio,
+        nivelProtagonista: dados.party[0]?.nivel ?? 1,
         tempoJogo: dados.tempoJogo,
         salvoEm: dados.salvoEm,
         criadoEm: dados.criadoEm

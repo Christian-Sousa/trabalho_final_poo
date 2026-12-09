@@ -1,4 +1,4 @@
-import { ASSETS } from '../data/assets.js';
+import { ASSETS, SPRITES_MAPA, formaDeInimigo } from '../data/assets.js';
 import { CLASSES } from '../data/classes.js';
 import { infoTile } from '../data/tiles.js';
 import {
@@ -181,7 +181,6 @@ function desenharTiles(
   estado: EstadoRenderizador,
   camera: Camera
 ): void {
-  const tileset = obterImagem(ASSETS.tileset(estado.tema));
   const inicioX = Math.max(0, Math.floor(camera.x / 32) - 1);
   const inicioY = Math.max(0, Math.floor(camera.y / 32) - 1);
   const fimX = Math.min(estado.mapa.largura, inicioX + Math.ceil(LARGURA_CENA / 32) + 2);
@@ -192,20 +191,53 @@ function desenharTiles(
       const id = estado.mapa.tileEm(x, y);
       const destinoX = Math.floor(x * 32 - camera.x);
       const destinoY = Math.floor(y * 32 - camera.y);
-
-      if (tileset && tileset.naturalWidth >= 32 && tileset.naturalHeight >= 32) {
-        const colunas = Math.max(1, Math.floor(tileset.naturalWidth / 32));
-        const origemX = (id % colunas) * 32;
-        const origemY = Math.floor(id / colunas) * 32;
-        if (origemY + 32 <= tileset.naturalHeight) {
-          ctx.drawImage(tileset, origemX, origemY, 32, 32, destinoX, destinoY, 32, 32);
-          continue;
-        }
-      }
-
       ctx.drawImage(desenharTileProcedural(id), destinoX, destinoY);
     }
   }
+}
+
+const LINHA_DIRECAO: Record<Direcao, number> = {
+  baixo: 0,
+  esquerda: 1,
+  direita: 2,
+  cima: 3
+};
+
+/**
+ * Recorta um quadro de uma folha RPG Maker MV (12×8 quadros de 48×48).
+ * Cada personagem ocupa 3 colunas × 4 linhas; `indice` escolhe o bloco.
+ */
+function desenharQuadroSprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLImageElement,
+  x: number,
+  y: number,
+  indice: number,
+  direcao: Direcao,
+  andando: boolean,
+  tempo: number,
+  largura: number,
+  altura: number
+): void {
+  const colunas = 12;
+  const linhas = 8;
+  const quadroLargura = sprite.naturalWidth / colunas;
+  const quadroAltura = sprite.naturalHeight / linhas;
+  const blocoColuna = (indice % 4) * 3;
+  const blocoLinha = Math.floor(indice / 4) * 4;
+  const quadro = andando ? (Math.floor(tempo * 7) % 2 === 0 ? 0 : 2) : 1;
+
+  ctx.drawImage(
+    sprite,
+    (blocoColuna + quadro) * quadroLargura,
+    (blocoLinha + LINHA_DIRECAO[direcao]) * quadroAltura,
+    quadroLargura,
+    quadroAltura,
+    x - largura / 2,
+    y - altura,
+    largura,
+    altura
+  );
 }
 
 function desenharSombra(ctx: CanvasRenderingContext2D, x: number, y: number, raio: number): void {
@@ -283,15 +315,21 @@ function desenharJogador(
   const direcao = estado.direcao;
   desenharSombra(ctx, x, y, 12);
 
-  const sprite = obterImagem(ASSETS.spritesPersonagem(estado.classeId));
+  const mapa = SPRITES_MAPA[estado.classeId] ?? SPRITES_MAPA.sem_classe!;
+  const sprite = obterImagem(ASSETS.spritesPersonagem(mapa.arquivo));
   if (sprite) {
-    ctx.save();
-    ctx.translate(x, y);
-    if (direcao === 'esquerda') {
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(sprite, -16, -48, 32, 48);
-    ctx.restore();
+    desenharQuadroSprite(
+      ctx,
+      sprite,
+      x,
+      y,
+      mapa.indice,
+      direcao,
+      estado.andando,
+      estado.tempo,
+      48,
+      48
+    );
     return;
   }
 
@@ -319,10 +357,13 @@ function desenharNpc(
   tempo: number
 ): void {
   desenharSombra(ctx, x, y, 11);
-  const sprite =
-    obterImagem(ASSETS.spritesPersonagem(npc.forma)) ??
-    obterImagem(ASSETS.spritesInimigo(npc.forma));
-  if (sprite) {
+  const mapa = SPRITES_MAPA[npc.forma];
+  const sprite = mapa
+    ? obterImagem(ASSETS.spritesPersonagem(mapa.arquivo))
+    : obterImagem(ASSETS.spritesInimigoMapa('Monster'));
+  if (sprite && mapa) {
+    desenharQuadroSprite(ctx, sprite, x, y, mapa.indice, 'baixo', false, tempo, 48, 48);
+  } else if (sprite) {
     ctx.drawImage(sprite, x - 16, y - 44, 32, 44);
   } else {
     const ida = Math.sin(tempo * 1.6 + npc.x) * 0.4;
@@ -338,15 +379,19 @@ function desenharInimigo(
   tempo: number,
   chefe: boolean
 ): void {
-  const escala = chefe ? 1.7 : 1;
   desenharSombra(ctx, x, y, chefe ? 22 : 13);
-  const sprite = obterImagem(ASSETS.spritesInimigo(inimigo.encontro.chefeId ?? 'inimigo'));
+  const forma = formaDeInimigo(inimigo.encontro.chefeId, inimigo.encontro.grupos);
+  const mapa = SPRITES_MAPA[forma] ?? SPRITES_MAPA.inimigo!;
+  const folha = obterImagem(ASSETS.spritesInimigoMapa(mapa.arquivo));
   const balanco = Math.sin(tempo * 3 + inimigo.x) * 2;
 
-  if (sprite) {
-    const largura = chefe ? 72 : 44;
-    const altura = chefe ? 72 : 44;
-    ctx.drawImage(sprite, x - largura / 2, y - altura + balanco, largura, altura);
+  if (folha) {
+    const largura = chefe ? 96 : 52;
+    const altura = chefe ? 96 : 52;
+    ctx.save();
+    ctx.translate(0, balanco);
+    desenharQuadroSprite(ctx, folha, x, y, mapa.indice, 'baixo', false, tempo, largura, altura);
+    ctx.restore();
   } else if (chefe) {
     ctx.fillStyle = 'rgba(122, 38, 48, 0.25)';
     ctx.beginPath();
@@ -584,7 +629,7 @@ function desenharClima(
   jogadorX: number,
   jogadorY: number
 ): void {
-  if (estado.mapa.id === 'santuario') {
+  if (estado.mapa.id === 'ruinas') {
     const luz = ctx.createRadialGradient(jogadorX, jogadorY - 24, 55, jogadorX, jogadorY - 24, 300);
     luz.addColorStop(0, 'rgba(8, 6, 16, 0.04)');
     luz.addColorStop(0.6, 'rgba(5, 4, 12, 0.46)');
@@ -775,23 +820,26 @@ export class RenderizadorMundo {
       const x = Math.round(entidade.x - camera.x);
       const y = Math.round(entidade.y - camera.y);
 
-      if (entidade.id === 'viajante' && !this._flags.has('prologo_concluido')) {
+      if (entidade.id === 'mestre_aldric' && !this._flags.has('classe_escolhida')) {
         desenharMarcador(ctx, x, y - 66, '!', '#f1d68c', estado.tempo);
       }
-      if (entidade.id === 'chefe_lenhador_entidade' && !this._flags.has('guardiao_floresta')) {
+      if (entidade.id === 'lia' && !this._flags.has('recrutou_lia')) {
+        desenharMarcador(ctx, x, y - 66, '♥', '#e9c46a', estado.tempo);
+      }
+      if (entidade.id === 'chefe_floresta_mundo' && !this._flags.has('guardiao_floresta')) {
         desenharMarcador(ctx, x, y - 92, '✦', '#d86a58', estado.tempo);
       }
-      if (entidade.id === 'chefe_dama_entidade' && !this._flags.has('guardiao_pantano')) {
+      if (entidade.id === 'chefe_pantano_mundo' && !this._flags.has('guardiao_pantano')) {
         desenharMarcador(ctx, x, y - 92, '✦', '#d86a58', estado.tempo);
       }
-      if (entidade.id === 'chefe_cavaleiro_entidade' && !this._flags.has('guardiao_fortaleza')) {
+      if (entidade.id === 'chefe_fortaleza_mundo' && !this._flags.has('guardiao_fortaleza')) {
         desenharMarcador(ctx, x, y - 92, '✦', '#d86a58', estado.tempo);
       }
-      if (entidade.id === 'portal_santuario' && this._flags.has('santuario_aberto')) {
-        desenharMarcador(ctx, x, y - 58, '↓', '#9c8ad8', estado.tempo);
-      }
-      if (entidade.id === 'chefe_rei_entidade' && !this._flags.has('jogo_concluido')) {
+      if (entidade.id === 'rei_corrompido' && !this._flags.has('jogo_concluido')) {
         desenharMarcador(ctx, x, y - 96, '♛', '#e0b34c', estado.tempo);
+      }
+      if (entidade instanceof Portao && this._flags.has('portao_ruinas_aberto')) {
+        desenharMarcador(ctx, x, y - 58, '↓', '#9c8ad8', estado.tempo);
       }
       if (entidade instanceof CristalSalvamento) {
         desenharMarcador(ctx, x, y - 54, '◆', 'rgba(119, 212, 230, 0.9)', estado.tempo);
