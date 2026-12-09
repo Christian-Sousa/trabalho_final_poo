@@ -357,7 +357,7 @@ Requisitos do trabalho atendidos:
 - **`super`:** construtores e métodos das subclasses reutilizam a base antes de especializar.
 - **Separação entre regra e interface:** o Model não manipula HTML; a View não calcula dano.
 - **Exceções próprias:** `ErroDeJogo` e subclasses como `EnergiaInsuficienteError`, `AlvoInvalidoError`, `GrupoCheioError` e `SalvamentoInvalidoError`.
-- **Testes automatizados:** 25 cenários em `tests/testes.ts`, sem dependências externas.
+- **Testes automatizados:** 32 cenários em `tests/testes.ts`, sem dependências externas.
 
 ---
 
@@ -586,35 +586,56 @@ npm test
 
 A suíte não usa bibliotecas externas. O harness próprio compila `src` + `tests`, executa no Node e imprime o resultado.
 
-Cenários cobertos (25 testes):
+Cenários cobertos (32 testes):
 
-1. Validação de nome e ID.
-2. Mana insuficiente sem consumo indevido.
-3. Ataque contra aliado rejeitado.
-4. Personagem derrotado não age.
-5. As 5 classes com habilidades próprias.
-6. Cura do Curandeiro e limite de PV.
-7. Sobrescrita de dano do Guerreiro.
-8. Declaração da esquerda para a direita.
-9. Ordenação da fila por VELOCIDADE.
-10. Vitória e recompensas.
-11. Consumo de item de cura em batalha.
-12. Combo assinatura.
-13. Duas fases do chefe.
-14. Limite de cinco heróis e reserva.
-15. Recrutamento sem duplicar classe.
-16. XP e level up.
-17. Compra e venda.
-18. Equipar e desequipar.
-19. Uso de consumível fora de batalha.
-20. Salvamento e carregamento completos.
-21. Save incompatível ou vazio.
-22. Slots do `Armazenamento`.
-23. Baú aberto uma única vez.
-24. Portão bloqueado/revelado/aberto.
-25. Encontros de chefe e NPC interativo.
+#### Exceções de domínio e validação
 
-Resultado esperado: **25/25 testes aprovados**.
+1. Nome curto e ID inválido lançam `DadosInvalidosError`.
+2. Mana insuficiente impede a habilidade e não consome recurso.
+3. Ataque contra aliado é rejeitado pela batalha.
+4. Personagem derrotado não pode agir.
+5. Herói caído revive automaticamente ao fim da batalha.
+
+#### As onze classes e o polimorfismo
+
+6. As onze classes do PDF são criadas com habilidades próprias.
+7. Curandeiro cura aliado e respeita a vida máxima.
+8. Guerreiro causa mais dano físico que a base (override).
+
+#### Batalha: declaração, velocidade, itens e vitória
+
+9. Ações são declaradas da esquerda para a direita.
+10. A fila de resolução é ordenada por VELOCIDADE.
+11. Vitória encerra a batalha e contabiliza recompensas.
+12. Item de cura é consumido e restaura PV em batalha.
+13. Combo assinatura funde duas ações em uma entrada especial.
+14. Chefe tem duas fases e ganha uma habilidade nova na fase 2.
+
+#### Grupo, XP, economia e equipamento
+
+15. Grupo aceita até cinco heróis e a reserva recebe o excedente.
+16. O protagonista começa sem classe e recebe a classe do juramento.
+17. Recrutar a mesma classe duas vezes não duplica o herói.
+18. XP acumula e eleva o nível do grupo.
+19. Compra e venda atualizam ouro e inventário.
+20. Equipar e desequipar movimenta o item entre herói e inventário.
+21. Usar consumível fora de batalha cura e consome o item.
+
+#### Persistência e mundo
+
+22. Salvar e carregar preserva grupo, ouro, flags e posição.
+23. Salvamento incompatível ou vazio é rejeitado.
+24. Armazenamento salva, lista e apaga um slot.
+25. Baú entrega itens uma única vez e registra a abertura.
+26. Portão do Castelo Antigo exige a chave e depois libera a passagem.
+27. Mundo entrega encontros completos e localiza entidades interativas.
+28. O roteiro cobre todos os diálogos usados pelo mundo.
+29. Todos os portais apontam para mapas e itens-chave existentes.
+30. Ninguém nasce preso: o destino de cada portal é livre e fora de NPCs.
+31. O tapete do castelo é caminhável da porta até o trono.
+32. O progresso exige os três guardiões e os três fragmentos.
+
+Resultado esperado: **32/32 testes aprovados**.
 
 ---
 
