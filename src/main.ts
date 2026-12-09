@@ -1,4 +1,4 @@
-import { JogoController } from './controller/JogoController.js';
+import { JogoController } from './Controller/JogoController.js';
 
 /**
  * Ponto de composição: a View é criada dentro do Controller e o loop
